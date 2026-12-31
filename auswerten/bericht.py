@@ -5,10 +5,13 @@ import pandas
 import seaborn
 
 
-def entferne_veraltete_berichte(plan, ordner, messungen):
-    """Entfernt nur die Berichtsdateien des Plans, für die keine Messungen mehr vorliegen."""
-    # Nach dem Entfernen einer Messdatei kann das alte Diagramm noch im Ordner liegen.
-    # Wir verwenden die Namen aus dem Plan, damit eigene Bilder erhalten bleiben.
+def entferne_berichte_ohne_messungen(plan, ordner, messungen):
+    """Löscht Diagramme und Excel-Datei eines früheren Starts, wenn ihre Messungen fehlen.
+
+    Hast du alle Messdateien von Variante G gelöscht, verschwindet auch felder_G.png.
+    """
+    # Sonst läge neben dem neuen Bericht ein Diagramm mit alten Zahlen.
+    # Gelöscht werden nur diese festen Dateinamen. Eigene Dateien im Ordner bleiben erhalten.
     # Eine Menge (set) enthält jede Variante nur einmal.
     gemessene_varianten = set()
     for messung in messungen:
@@ -25,8 +28,8 @@ def entferne_veraltete_berichte(plan, ordner, messungen):
         (ordner / "rangliste.png").unlink(missing_ok=True)
 
 
-def schreibe_excel(pfad, rangliste, tabelle, vollstaendig):
-    """Schreibt die Rangliste oder den Zwischenstand, die falschen Felder und alle Werte."""
+def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
+    """Schreibt die Qualitätsauswertung und die verfügbaren Messzeiten in eine Arbeitsmappe."""
     # 1. Falsche Felder für das Fehlerblatt auswählen
     ist_richtig = tabelle["richtig"]
     # ~ kehrt in der ganzen Spalte True und False um.
@@ -34,7 +37,7 @@ def schreibe_excel(pfad, rangliste, tabelle, vollstaendig):
     # pandas übernimmt nur die Zeilen, die jetzt mit True markiert sind.
     falsche_felder = tabelle[ist_falsch]
 
-    # 2. Die drei Tabellen in eine Arbeitsmappe schreiben
+    # 2. Die Tabellen in eine Arbeitsmappe schreiben
     if vollstaendig:
         blattname = "Rangliste"
     else:
@@ -50,6 +53,22 @@ def schreibe_excel(pfad, rangliste, tabelle, vollstaendig):
             excel_writer=excel, sheet_name="Fehler", index=False, autofilter=True
         )
         tabelle.to_excel(excel_writer=excel, sheet_name="Alle Werte", index=False, autofilter=True)
+        if zeitbericht is not None:
+            # freeze_panes hält die Kopfzeile und die ersten drei Spalten beim Scrollen fest.
+            zeitbericht.messzeiten.to_excel(
+                excel_writer=excel,
+                sheet_name="Messzeiten",
+                index=False,
+                autofilter=True,
+                freeze_panes=(1, 3),
+            )
+            zeitbericht.uebersicht.to_excel(
+                excel_writer=excel,
+                sheet_name="Zeitübersicht",
+                index=False,
+                autofilter=True,
+                freeze_panes=(1, 3),
+            )
 
         # 3. Die Spaltenbreiten auf jedem Blatt anpassen
         # autofit passt die Spaltenbreite an den Inhalt an.

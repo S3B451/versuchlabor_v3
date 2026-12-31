@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import dateien
 
@@ -11,6 +12,8 @@ import dateien
 class Modelleinstellungen:
     # Unter diesem Namen kennt Ollama das Modell.
     ollama_name: str
+    # Bestimmt, wie wir die Aufgabe an das Modell schicken.
+    nachrichtenformat: str
     # "schema" gibt das ganze Schema vor, "json" nur das Format JSON.
     ausgabeformat: str
     # None bedeutet: Die Anfrage macht dazu keine Angabe.
@@ -25,8 +28,18 @@ class Bausteine:
     systemtext: str
     prompt: str
     schema: dict
-    # NuExtract erhält die Vorlage in einer eigenen Nachricht.
-    vorlage: dict
+    # Nur NuExtract liest diese Datei. Die Vorlage gehört zur Variante des Schemas.
+    vorlagendatei: Path
+
+
+def erstelle_anfragen(plan):
+    """Baut alle Anfragen beim Start. Änderungen am Katalog wirken erst beim nächsten Start."""
+    anfragen = {}
+    for modell in plan.modelle:
+        for variante in plan.varianten:
+            # Modell und Variante bilden zusammen den Schlüssel, zum Beispiel ("qwen3.5", "G").
+            anfragen[(modell, variante)] = erstelle_anfrage(modell, variante)
+    return anfragen
 
 
 def erstelle_anfrage(modell, variante):
@@ -36,9 +49,9 @@ def erstelle_anfrage(modell, variante):
     bausteine = lade_variante(variante)
 
     # 2. Nachrichten im Format des Modells zusammenstellen
-    if modell == "nuextract3":
+    if einstellungen.nachrichtenformat == "nuextract":
         nachrichten = erstelle_nuextract_nachrichten(bausteine)
-    elif modell == "granite-vision" and bausteine.prompt_variante == "A":#was soll das wieso bekommt granite version A einen eigenen prompt? müsste gegenenfalls verallemeinter werden
+    elif einstellungen.nachrichtenformat == "granite" and bausteine.prompt_variante == "A":
         nachrichten = erstelle_granite_nachrichten(bausteine)
     else:
         nachrichten = erstelle_nachrichten(bausteine)
@@ -64,6 +77,7 @@ def lade_modelleinstellungen(modell):
     eintrag = alle_modelle[modell]
     return Modelleinstellungen(
         ollama_name=eintrag["model"],
+        nachrichtenformat=eintrag["nachrichtenformat"],
         ausgabeformat=eintrag["format"],
         denken=eintrag["think"],
         optionen=eintrag["options"],
@@ -89,15 +103,14 @@ def lade_variante(variante):
     systemtext = systemdatei.read_text(encoding="utf-8").strip()
     prompt = promptdatei.read_text(encoding="utf-8").strip()
 
-    # 3. Schema und zugehörige NuExtract-Vorlage laden
+    # 3. Schema laden und den Pfad zur zugehörigen Vorlage merken
     schema = dateien.lade_json(schema_ordner / "schema.json")
-    vorlage = dateien.lade_json(schema_ordner / "template.json")
     return Bausteine(
         prompt_variante=prompt_variante,
         systemtext=systemtext,
         prompt=prompt,
         schema=schema,
-        vorlage=vorlage,
+        vorlagendatei=schema_ordner / "template.json",
     )
 
 
@@ -135,7 +148,8 @@ def erstelle_granite_nachrichten(bausteine):
 
 def erstelle_nuextract_nachrichten(bausteine):
     """Schreibt die Vorlage und den Auftrag in getrennte Nachrichten für NuExtract."""
-    vorlagentext = verdichte_json(bausteine.vorlage)
+    vorlage = dateien.lade_json(bausteine.vorlagendatei)
+    vorlagentext = verdichte_json(vorlage)
     anweisungen = f"{bausteine.systemtext}\n{bausteine.prompt}"
     return [
         {"role": "template", "content": vorlagentext},
@@ -145,7 +159,7 @@ def erstelle_nuextract_nachrichten(bausteine):
     ]
 
 
-def verdichte_json(inhalt):#vielleicht als schalter.. oder reagioeren die modelle nicht darauf?
+def verdichte_json(inhalt):  # vielleicht als schalter.. oder reagioeren die modelle nicht darauf?
     """Schreibt JSON in eine Zeile und spart Leerzeichen zwischen den Einträgen.
 
     Aus {"type": "object"} wird '{"type":"object"}'.

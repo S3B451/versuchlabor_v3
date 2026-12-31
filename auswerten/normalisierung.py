@@ -188,10 +188,16 @@ def vereinheitliche_ibans(ibans):
     Aus ["de31 9006", "DE11 2000"] wird ["DE112000", "DE319006"].
     """
     bereinigt = []
-    for iban in ibans:#das geanuer erklären
-        # split ohne Trennzeichen erfasst auch Zeilenumbrüche und geschützte Leerzeichen.
-        gruppen = str(iban).split()
+    # Eine Rechnung kann mehrere Konten nennen. Jede IBAN wird für sich bereinigt.
+    for iban in ibans:
+        # str macht auch aus einer Zahl einen Text, falls das Modell keinen Text geliefert hat.
+        iban_text = str(iban)
+        # split zerlegt den Text an jedem Leerraum, auch an Zeilenumbrüchen.
+        # Aus "de31 9006" wird ["de31", "9006"].
+        gruppen = iban_text.split()
+        # join setzt die Teile ohne Zwischenraum zusammen. Aus den Gruppen wird "de319006".
         ohne_leerraum = "".join(gruppen)
         bereinigt.append(ohne_leerraum.upper())
-    # Die Reihenfolge ist beliebig. sorted erhält auch mehrfach gelieferte Konten.
+    # Auf der Rechnung ist die Reihenfolge der Konten beliebig. Sortiert lassen sich beide Listen
+    # vergleichen. sorted behält auch Konten, die mehrfach vorkommen.
     return sorted(bereinigt)

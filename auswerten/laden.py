@@ -1,10 +1,13 @@
 """Lädt die gespeicherten Messungen und die Referenzwerte."""
 
-import json
 import sys
 from dataclasses import dataclass
 
 import dateien
+import messwerte
+
+# Ohne diese Angaben lässt sich ein Aufruf zeitlich nicht auswerten.
+PFLICHTANGABEN = ["beginn", "ende", "seiten", "verbindungsversuche", "bis_antwort_sekunden"]
 
 
 # @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
@@ -12,45 +15,42 @@ import dateien
 class GespeicherteMessung:
     # Diese drei Angaben stehen nicht in der Messdatei. Sie ergeben sich aus dem Plan.
     modell: str
-    belegnummer: int
+    beleg: str
     variante: str
     # Entweder gibt es eine Antwort oder einen technischen Fehler. Das andere ist None.
     antwort: str | None
     stoppgrund: str | None
     fehler: str | None
     sekunden: float | None
+    # None bedeutet: Die Angaben fehlen, zum Beispiel im Archiv.
+    leistung: messwerte.Leistung | None
+    kontextfenster: int | None
 
 
-def lade_messungen(plan):
+def lade_messungen(plan, belege):
     """Lädt die vorhandenen, lesbaren Messungen in der Reihenfolge des Plans."""
     messungen = []
     for modell in plan.modelle:
-        for belegnummer in plan.belege:
+        for beleg in belege:
             for variante in plan.varianten:
-                messung = lade_messung(
-                    plan=plan, modell=modell, belegnummer=belegnummer, variante=variante
-                )
+                messung = lade_messung(plan=plan, modell=modell, beleg=beleg, variante=variante)
                 if messung is not None:
                     messungen.append(messung)
     return messungen
 
 
-def lade_messung(plan, modell, belegnummer, variante) -> GespeicherteMessung | None:
+def lade_messung(plan, modell, beleg, variante) -> GespeicherteMessung | None:
     """Lädt einen Modellaufruf. Auch ein gespeicherter Fehler ist eine Messung."""
     # 1. Nur abgeschlossene Dateien lesen
     messdatei = dateien.bestimme_messdatei(
-        plan=plan, modell=modell, belegnummer=belegnummer, variante=variante
+        plan=plan, modell=modell, beleg=beleg, variante=variante
     )
     if not messdatei.exists():
         return None
 
     # 2. Nur die Messdatei prüfen. Den Antworttext des Modells beurteilt bewertung.py.
-    try:
-        messinhalt = dateien.lade_json(messdatei)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        messinhalt = None
-
-    if not hat_messformat(messinhalt):
+    messinhalt = dateien.lade_messinhalt(messdatei)
+    if messinhalt is None or not hat_messformat(messinhalt):
         print(f"Die Messdatei {messdatei} ist unlesbar oder falsch aufgebaut. Sie zählt nicht.")
         if plan.messordner is None:
             print("Zum erneuten Messen die beschädigte Datei umbenennen und den Lauf starten.")
@@ -63,23 +63,54 @@ def lade_messung(plan, modell, belegnummer, variante) -> GespeicherteMessung | N
     antwort = messinhalt.get("antwort")
     fehler = messinhalt.get("fehler")
     sekunden = messinhalt.get("sekunden")
+    # Es gilt das Kontextfenster beim Aufruf, auch wenn sich der Katalog später ändert.
+    # Das Archiv enthält keine Anfrage. Dann liefert get ein leeres Dictionary.
+    anfrage = messinhalt.get("anfrage", {})
+    optionen = anfrage.get("options", {})
     return GespeicherteMessung(
         modell=modell,
-        belegnummer=belegnummer,
+        beleg=beleg,
         variante=variante,
         antwort=antwort,
         stoppgrund=lies_stoppgrund(messinhalt),
         fehler=fehler,
         sekunden=sekunden,
+        leistung=lies_leistung(messinhalt.get("leistung")),
+        kontextfenster=optionen.get("num_ctx"),
+    )
+
+
+def lies_leistung(angaben) -> messwerte.Leistung | None:
+    """Liest die Leistungswerte. Fehlt eine Pflichtangabe, zählt nur die Antwort des Modells."""
+    # Im Archiv ist angaben None. Nur ein Dictionary kann Leistungswerte enthalten.
+    if not isinstance(angaben, dict):
+        return None
+    for name in PFLICHTANGABEN:
+        if angaben.get(name) is None:
+            return None
+
+    # Ein später ergänzter Messwert fehlt in älteren Dateien. get liefert dann None.
+    return messwerte.Leistung(
+        beginn=angaben["beginn"],
+        ende=angaben["ende"],
+        seiten=angaben["seiten"],
+        aufwaermfehler=angaben.get("aufwaermfehler"),
+        verbindungsversuche=angaben["verbindungsversuche"],
+        pdf_sekunden=angaben.get("pdf_sekunden"),
+        aufruf_sekunden=angaben.get("aufruf_sekunden"),
+        bis_antwort_sekunden=angaben["bis_antwort_sekunden"],
+        total_duration=angaben.get("total_duration"),
+        load_duration=angaben.get("load_duration"),
+        prompt_eval_duration=angaben.get("prompt_eval_duration"),
+        eval_duration=angaben.get("eval_duration"),
+        prompt_eval_count=angaben.get("prompt_eval_count"),
+        eval_count=angaben.get("eval_count"),
+        prompt_eval_cached_count=angaben.get("prompt_eval_cached_count"),
     )
 
 
 def hat_messformat(messinhalt):
     """Prüft die gespeicherten Angaben eines Modellaufrufs."""
-    # Auch null und [] sind gültiges JSON. Nur ein Objekt hat benannte Einträge.
-    if not isinstance(messinhalt, dict):
-        return False
-
     # 1. Stoppgrund und Dauer sind bei älteren Messungen manchmal unbekannt.
     stoppgrund = lies_stoppgrund(messinhalt)
     if stoppgrund is not None and not isinstance(stoppgrund, str):
@@ -119,7 +150,6 @@ def ist_gueltige_dauer(sekunden):
     return 0 <= sekunden <= sys.float_info.max
 
 
-def lade_referenzwerte(belegnummer):
+def lade_referenzwerte(plan, beleg):
     """Lädt die richtigen Werte eines Belegs als Dictionary."""
-    belegname = dateien.bestimme_belegname(belegnummer)
-    return dateien.lade_json(dateien.BELEGE / f"{belegname}.json")
+    return dateien.lade_json(dateien.bestimme_referenzdatei(plan, beleg))

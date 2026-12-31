@@ -1,6 +1,7 @@
 {
   "qwen3.5": {
     "model": "qwen3.5:9b-q4_K_M",
+    "nachrichtenformat": "standard",
     "format": "schema",
     "think": false,
     "options": {
@@ -17,6 +18,7 @@
   },
   "nuextract3": {
     "model": "numind/nuextract3:Q4_K_M",
+    "nachrichtenformat": "nuextract",
     "format": "schema",
     "think": false,
     "options": {
@@ -32,6 +34,7 @@
   },
   "gemma4": {
     "model": "gemma4:e4b-it-q4_K_M",
+    "nachrichtenformat": "standard",
     "format": "schema",
     "think": false,
     "options": {
@@ -47,6 +50,7 @@
   },
   "granite-vision": {
     "model": "granite-vision-5.0:4b-q4_K_M",
+    "nachrichtenformat": "granite",
     "format": "json",
     "think": null,
     "options": {
@@ -60,6 +64,7 @@
   },
   "ministral3": {
     "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "nachrichtenformat": "standard",
     "format": "schema",
     "think": null,
     "options": {

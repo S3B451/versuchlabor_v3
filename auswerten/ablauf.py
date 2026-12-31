@@ -5,34 +5,52 @@ from decimal import Decimal
 
 import pandas
 
-import dateien
-from auswerten import bericht, bewertung, laden, zaehlung
+import belegauswahl
+from auswerten import bericht, bewertung, grafikspeicher, laden, zaehlung, zeiten
 
 
 def werte_messungen_aus(plan, ordner):
     """Vergleicht die Messungen mit den Referenzwerten und schreibt den Bericht."""
     print(f"Die Auswertung für den Lauf {plan.name} startet.")
 
-    # 1. Gespeicherte Messungen laden und veraltete Berichte entfernen
-    messungen = laden.lade_messungen(plan)
-    bericht.entferne_veraltete_berichte(plan, ordner, messungen)# puh einfach so? was bedeutet veraltet. das muss festgelegt weden
+    # 1. Gespeicherte Messungen laden
+    belege = belegauswahl.lade_belege(plan)
+    messungen = laden.lade_messungen(plan, belege)
+    # Zu gelöschten Messungen soll kein alter Bericht im Ordner liegen bleiben.
+    bericht.entferne_berichte_ohne_messungen(plan, ordner, messungen)
     if not messungen:
         print(f"Im Lauf {plan.name} gibt es keine lesbaren Messdateien und damit keinen Bericht.")
         if plan.messordner is None:
             print("Prüfe den Messordner und starte main.py mit eingeschaltetem Schritt 1.")
         else:
-            print(f"Prüfe die Originaldateien im Archiv {plan.messordner}.")#was soll das?
+            # Das Archiv misst niemand neu. Ohne lesbare Dateien hilft nur ein Blick in den Ordner.
+            print(f"Prüfe, ob die Archivdateien in {plan.messordner} liegen.")
         return
 
-    # 2. Die Feldvergleiche aller Messungen in einer gemeinsamen Liste sammeln
+    # 2. Die Antwort einmal prüfen und für beide Auswertungen verwenden
+    gpu_proben = grafikspeicher.lade_proben(plan)
     vergleiche = []
+    messzeiten = []
     for messung in messungen:
-        vergleiche_der_messung = vergleiche_felder(messung)
+        gelesene_antwort = bewertung.pruefe_messung(
+            antwort=messung.antwort,
+            fehler=messung.fehler,
+            stoppgrund=messung.stoppgrund,
+        )
+        vergleiche_der_messung = vergleiche_felder(plan, messung, gelesene_antwort)
         # extend fügt jedes einzelne Feld als eigenen Eintrag an.
         vergleiche.extend(vergleiche_der_messung)
+        # Eine Zeitzeile je Aufruf. Im Archiv und bei lückenhaften Angaben gibt es keine.
+        if messung.leistung is not None:
+            speicherbelegung = grafikspeicher.bestimme_speicherbelegung(
+                gpu_proben, messung.leistung
+            )
+            messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort, speicherbelegung)
+            messzeiten.append(messzeit)
 
     # 3. Treffer zählen und nur vollständige Läufe nach Leistung sortieren
-    geplante_messungen = len(plan.modelle) * len(plan.belege) * len(plan.varianten)
+    geplant_je_variante = len(plan.modelle) * len(belege)
+    geplante_messungen = geplant_je_variante * len(plan.varianten)
     fehlende_messungen = geplante_messungen - len(messungen)
     lauf_vollstaendig = fehlende_messungen == 0
     if fehlende_messungen > 0:
@@ -42,7 +60,10 @@ def werte_messungen_aus(plan, ordner):
         print("Der Zwischenstand zeigt die Varianten in der Reihenfolge des Plans.")
     # DataFrame ist eine Tabelle. Jeder Vergleich wird eine Zeile.
     tabelle = pandas.DataFrame(vergleiche)
-    rangliste = zaehlung.erstelle_rangliste(plan, tabelle, lauf_vollstaendig)
+    rangliste = zaehlung.erstelle_rangliste(
+        plan=plan, tabelle=tabelle, vollstaendig=lauf_vollstaendig, geplant=geplant_je_variante
+    )
+    zeitbericht = zeiten.erstelle_zeitbericht(messzeiten)
 
     # 4. Ergebnisse speichern
     # mkdir legt den Ordner an, falls es ihn noch nicht gibt.
@@ -52,6 +73,7 @@ def werte_messungen_aus(plan, ordner):
         rangliste=rangliste,
         tabelle=tabelle,
         vollstaendig=lauf_vollstaendig,
+        zeitbericht=zeitbericht,
     )
     bericht.zeichne_rangliste(ordner / "rangliste.png", rangliste, lauf_vollstaendig)
     # Eine Variante ohne Messungen hat noch keine Feldwerte für ein Diagramm.
@@ -63,7 +85,7 @@ def werte_messungen_aus(plan, ordner):
             pfad=ordner / f"felder_{variante}.png",
             tabelle=tabelle,
             variante=variante,
-            geplante_belege=len(plan.belege),
+            geplante_belege=len(belege),
         )
 
     # 5. Ergebnis melden
@@ -72,6 +94,13 @@ def werte_messungen_aus(plan, ordner):
     # na_rep zeigt einen Strich, wenn die Quote oder die Dauer noch unbekannt ist.
     ausgabetext = rangliste.to_string(na_rep="–")
     print(ausgabetext)
+    # Im Archiv hat keine Messung Zeitdaten. Dann gibt es auch keine Zeitblätter zu erklären.
+    ohne_zeitdaten = len(messungen) - len(messzeiten)
+    if messzeiten and ohne_zeitdaten > 0:
+        print(
+            f"Bei {ohne_zeitdaten} von {len(messungen)} Messungen fehlen Zeitdaten. "
+            "Sie zählen in der Rangliste, aber nicht in den Zeitblättern."
+        )
     melde_messfehler(plan, messungen)
     print(f"Der Bericht liegt in {ordner}.")
 
@@ -95,17 +124,11 @@ class Feldvergleich:
     sekunden: float | None
 
 
-def vergleiche_felder(messung):
+def vergleiche_felder(plan, messung, gelesene_antwort):
     """Vergleicht die acht Felder eines Modellaufrufs mit den Referenzwerten des Belegs."""
-    # 1. Antwort und Referenzwerte einmal je Messung lesen
-    gelesene_antwort = bewertung.pruefe_messung(
-        antwort=messung.antwort,
-        fehler=messung.fehler,
-        stoppgrund=messung.stoppgrund,
-    )
+    # 1. Referenzwerte einmal je Messung lesen
     ausgabe = gelesene_antwort.ausgabe
-    belegname = dateien.bestimme_belegname(messung.belegnummer)
-    referenzwerte = laden.lade_referenzwerte(messung.belegnummer)
+    referenzwerte = laden.lade_referenzwerte(plan, messung.beleg)
 
     # 2. Erst das Urteil fällen, dann die Werte für den Bericht übernehmen
     vergleiche = []
@@ -133,7 +156,7 @@ def vergleiche_felder(messung):
 
         vergleich = Feldvergleich(
             modell=messung.modell,
-            beleg=belegname,
+            beleg=messung.beleg,
             variante=messung.variante,
             feld=feld,
             soll=soll,
@@ -153,8 +176,7 @@ def melde_messfehler(plan, messungen):
     for messung in messungen:
         if messung.fehler is None:
             continue
-        belegname = dateien.bestimme_belegname(messung.belegnummer)
-        print(f"{belegname}, {messung.modell}, Variante {messung.variante}: {messung.fehler}")
+        print(f"{messung.beleg}, {messung.modell}, Variante {messung.variante}: {messung.fehler}")
         if plan.messordner is None:
             print("Zum Wiederholen die Messdatei löschen und den Lauf erneut starten.")
         else:

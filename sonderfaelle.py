@@ -1,14 +1,25 @@
 """Prüft Sonderfälle, die der Vergleich mit den Archivurteilen allein nicht abdeckt."""
 
+import json
+import shutil
 from contextlib import redirect_stdout
-from dataclasses import replace
+from dataclasses import asdict, replace
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import pymupdf
+
+import belegauswahl
 import dateien
+import messwerte
 import versuchsplan
-from auswerten import ablauf, bewertung, laden, normalisierung
+from auswerten import ablauf, bewertung, grafikspeicher, laden, normalisierung, zeiten
+from messen import anfragebau, laufumgebung, ollama_aufruf
+
+# fromkeys legt für jedes Feld einen Schlüssel mit dem Wert None an. Damit fehlt kein Feld.
+VOLLSTAENDIGE_ANTWORT = json.dumps(dict.fromkeys(bewertung.FELDER))
 
 
 def pruefe_betraege():
@@ -75,17 +86,22 @@ def pruefe_exakte_treffer():
     # 1. Beide Referenzwerte für den Leistungszeitraum sind leer. Das Modell liefert nur einen.
     messung = laden.GespeicherteMessung(
         modell="testmodell",
-        belegnummer=1,
+        beleg="SYN-01",
         variante="G",
         antwort='{"Leistungsdatum_von": null, "Betrag_Brutto": 132.69}',
         stoppgrund="stop",
         fehler=None,
         sekunden=None,
+        leistung=None,
+        kontextfenster=None,
     )
 
     # 2. Jeden Vergleich über seinen Feldnamen nachschlagen
     je_feld = {}
-    for vergleich in ablauf.vergleiche_felder(messung):
+    gelesene_antwort = bewertung.lies_antwort(messung.antwort)
+    for vergleich in ablauf.vergleiche_felder(
+        versuchsplan.funktionstest, messung, gelesene_antwort
+    ):
         je_feld[vergleich.feld] = vergleich
     assert je_feld["Leistungsdatum_von"].exakt
     assert not je_feld["Leistungsdatum_bis"].exakt
@@ -93,6 +109,299 @@ def pruefe_exakte_treffer():
     # Die Referenz enthält den Text "132.69". Die Zahl stimmt erst nach dem Vereinheitlichen.
     assert je_feld["Betrag_Brutto"].richtig
     assert not je_feld["Betrag_Brutto"].exakt
+
+
+def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
+    """Simuliert einen ungestörten Aufruf für drei Seiten, der zwei Sekunden dauert."""
+    leistung = messwerte.Leistung(
+        beginn="2026-12-31T12:00:00+01:00",
+        ende="2026-12-31T12:00:02+01:00",
+        seiten=3,
+        aufwaermfehler=None,
+        verbindungsversuche=1,
+        pdf_sekunden=0.3,
+        aufruf_sekunden=1.6,
+        bis_antwort_sekunden=2,
+        total_duration=1_500_000_000,
+        load_duration=500_000_000,
+        prompt_eval_duration=700_000_000,
+        eval_duration=300_000_000,
+        prompt_eval_count=150,
+        eval_count=50,
+        prompt_eval_cached_count=0,
+    )
+    return laden.GespeicherteMessung(
+        modell="testmodell",
+        beleg="SYN-01",
+        variante="G",
+        antwort=antwort,
+        stoppgrund="stop",
+        fehler=None,
+        sekunden=1.5,
+        leistung=leistung,
+        kontextfenster=1000,
+    )
+
+
+def erstelle_testzeit(messung) -> zeiten.Messzeit:
+    """Prüft die Antwort und erstellt die Zeitzeile wie bei einer echten Auswertung."""
+    gelesene_antwort = bewertung.pruefe_messung(
+        antwort=messung.antwort, fehler=messung.fehler, stoppgrund=messung.stoppgrund
+    )
+    ohne_gpu = grafikspeicher.Speicherbelegung(grundlast_mib=None, spitze_mib=None)
+    return zeiten.erstelle_messzeit(messung, gelesene_antwort, ohne_gpu)
+
+
+def pruefe_leistungswerte():
+    """Prüft das Speichern und Laden der Leistungswerte und den Umgang mit Lücken."""
+    messung = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT)
+    messung.leistung.aufwaermfehler = "Timeout"
+    messinhalt = {
+        "anfrage": {"options": {"num_ctx": messung.kontextfenster}},
+        "antwort": messung.antwort,
+        "stoppgrund": messung.stoppgrund,
+        "fehler": messung.fehler,
+        "sekunden": messung.sekunden,
+        "leistung": asdict(messung.leistung),
+    }
+    with TemporaryDirectory() as testordner:
+        plan = replace(
+            versuchsplan.funktionstest, messordner=Path(testordner), modelle=[messung.modell]
+        )
+        messdatei = dateien.bestimme_messdatei(
+            plan=plan, modell=messung.modell, beleg=messung.beleg, variante=messung.variante
+        )
+        # 1. Alle Werte kommen unverändert zurück.
+        # Zwei Dataclasses sind gleich, wenn alle ihre Werte gleich sind.
+        dateien.speichere_json(messdatei, messinhalt)
+        assert laden.lade_messungen(plan, [messung.beleg]) == [messung]
+
+        # 2. Fehlt ein einzelner Messwert, bleibt nur dieser offen. del entfernt den Eintrag.
+        del messinhalt["leistung"]["prompt_eval_cached_count"]
+        dateien.speichere_json(messdatei, messinhalt)
+        geladen = laden.lade_messungen(plan, [messung.beleg])[0]
+        assert geladen.leistung.prompt_eval_cached_count is None
+        assert geladen.leistung.eval_count == messung.leistung.eval_count
+
+        # 3. Ohne Pflichtangabe entfallen die Zeiten. Die Antwort zählt trotzdem.
+        messinhalt["leistung"]["seiten"] = None
+        del messinhalt["anfrage"]
+        dateien.speichere_json(messdatei, messinhalt)
+        geladen = laden.lade_messungen(plan, [messung.beleg])[0]
+        assert geladen.leistung is None
+        assert geladen.antwort == messung.antwort
+
+
+def pruefe_messzeiten():
+    """Prüft, welche Aufrufe in die Zeitkennzahlen eingehen."""
+    # 1. Ein ungestörter Aufruf zählt.
+    ungestoert = erstelle_testzeit(erstelle_testmessung(VOLLSTAENDIGE_ANTWORT))
+    assert ungestoert.regulaer
+    assert ungestoert.seitenklasse == "2–3"
+    assert ungestoert.inferenz_sekunden == 1
+    assert ungestoert.kontext_prozent == 20
+    assert ungestoert.cache == "ohne"
+
+    # 2. Jede dieser sechs Störungen schließt einen Aufruf aus.
+    timeout = erstelle_testmessung(None)
+    timeout.fehler = "Timeout"
+    timeout.leistung.prompt_eval_cached_count = None
+    tokenlimit = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT)
+    tokenlimit.stoppgrund = "length"
+    tokenlimit.leistung.prompt_eval_cached_count = 5
+    ungueltiges_json = erstelle_testmessung("[")
+    fehlende_schluessel = erstelle_testmessung("{}")
+    mit_wartezeit = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT)
+    mit_wartezeit.leistung.verbindungsversuche = 2
+    schlecht_aufgewaermt = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT)
+    schlecht_aufgewaermt.leistung.aufwaermfehler = "Timeout"
+
+    messzeiten = [ungestoert]
+    for messung in [
+        timeout,
+        tokenlimit,
+        ungueltiges_json,
+        fehlende_schluessel,
+        mit_wartezeit,
+        schlecht_aufgewaermt,
+    ]:
+        # Die auffällige Dauer würde den Median verändern, wenn der Aufruf doch zählte.
+        messung.leistung.bis_antwort_sekunden = 90
+        messzeit = erstelle_testzeit(messung)
+        assert not messzeit.regulaer, messung
+        messzeiten.append(messzeit)
+
+    # 3. Die Übersicht nennt alle sieben Aufrufe. Die Zeiten stammen nur vom ungestörten.
+    zeitbericht = zeiten.erstelle_zeitbericht(messzeiten)
+    assert len(zeitbericht.messzeiten) == 7
+    # set_index erlaubt die Auswahl einer Zeile über ihre Seitenklasse.
+    je_klasse = zeitbericht.uebersicht.set_index("seitenklasse")
+    gesamt = je_klasse.loc["Gesamt"]
+    assert gesamt["anzahl"] == 7
+    assert gesamt["regulaer"] == 1
+    assert gesamt["fehlschlaege"] == 3
+    assert gesamt["schluessel_fehlen"] == 1
+    assert gesamt["mit_wartezeit"] == 1
+    assert gesamt["aufwaermen_fehlgeschlagen"] == 1
+    assert gesamt["bis_antwort_median_sekunden"] == 2
+    assert gesamt["mit_cache"] == 1
+    assert gesamt["cache_unbekannt"] == 1
+    assert gesamt["ohne_spitze"] == 7
+
+
+def pruefe_gpu_werte():
+    """Prüft, welche Proben des Grafikspeichers zu einem Aufruf gehören."""
+    leistung = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT).leistung
+    with TemporaryDirectory() as testordner:
+        ordner = Path(testordner)
+        plan = replace(versuchsplan.funktionstest, messordner=ordner)
+
+        # 1. Ohne Aufzeichnung bleiben beide Werte offen.
+        ohne_proben = grafikspeicher.lade_proben(plan)
+        belegung = grafikspeicher.bestimme_speicherbelegung(ohne_proben, leistung)
+        assert belegung.grundlast_mib is None
+        assert belegung.spitze_mib is None
+
+        # 2. Der Aufruf dauert von 12:00:00 bis 12:00:02. Von den beiden Proben davor zeigt die
+        # spätere die Grundlast. Die letzte Probe liegt knapp hinter dem Aufruf und zählt nicht.
+        (ordner / "gpu_test.csv").write_text(
+            "2026/12/31 11:59:59.800, 100, 8192\n"
+            "2026/12/31 11:59:59.900, 200, 8192\n"
+            "2026/12/31 12:00:00.000, 500, 8192\n"
+            "2026/12/31 12:00:02.000, 800, 8192\n"
+            "2026/12/31 12:00:02.001, 900, 8192\n",
+            encoding="utf-8",
+        )
+        proben = grafikspeicher.lade_proben(plan)
+        belegung = grafikspeicher.bestimme_speicherbelegung(proben, leistung)
+        assert belegung.grundlast_mib == 200
+        assert belegung.spitze_mib == 800
+
+
+def pruefe_belegauswahl():
+    """Prüft die feste Reihenfolge beim Neustart und beim reinen Auswerten."""
+    auswahl = replace(versuchsplan.archiv900, belege=[4, 11, 20])
+    assert belegauswahl.lade_belege(auswahl) == ["SYN-04", "SYN-11", "SYN-20"]
+    with TemporaryDirectory() as testordner:
+        # 1. Zwei beliebig benannte Belege in einem eigenen Batch anlegen
+        ordner = Path(testordner)
+        plan = replace(versuchsplan.funktionstest, name="testlauf", batch="test", belege=None)
+        pdfs = ordner / plan.batch / "belege"
+        referenzen = ordner / plan.batch / "referenzen"
+        pdfs.mkdir(parents=True)
+        referenzen.mkdir()
+        beispiel_pdf = dateien.SYNTHETISCHE_BELEGE / "SYN-01.pdf"
+        for beleg in ["Z 12", "A.01"]:
+            shutil.copyfile(beispiel_pdf, pdfs / f"{beleg}.pdf")
+            # touch legt eine leere Datei an. Beim Messen darf niemand die Referenzwerte lesen.
+            (referenzen / f"{beleg}.json").touch()
+
+        # 2. patch ersetzt die Ordner nur innerhalb dieses Blocks.
+        with patch.multiple(dateien, EINGABEN=ordner, LAEUFE=ordner / "laeufe"):
+            erwartet = ["A.01", "Z 12"]
+            assert belegauswahl.lege_belege_fest(plan) == erwartet
+            shutil.copyfile(beispiel_pdf, pdfs / "Neu.pdf")
+            assert belegauswahl.lege_belege_fest(plan) == erwartet
+
+            # 3. Andere Belege unter demselben Plannamen stoppen den Lauf.
+            weniger_belege = replace(plan, belege=["A.01"])
+            anderer_batch = replace(plan, batch="synthetisch")
+            for geaendert in [weniger_belege, anderer_batch]:
+                meldung = lies_abbruch(belegauswahl.lege_belege_fest, geaendert)
+                assert "anderen Belegen" in meldung
+
+            # 4. Alle fehlerhaften Eingaben erscheinen in einer Meldung. Nichts wird gespeichert.
+            (pdfs / "Kaputt.pdf").write_bytes(b"keine PDF")
+            with pymupdf.open(beispiel_pdf) as pdf:
+                pdf.save(
+                    pdfs / "Geheim.pdf",
+                    encryption=pymupdf.PDF_ENCRYPT_AES_256,
+                    user_pw="geheim",
+                    owner_pw="geheim",
+                )
+            fehlerplan = replace(
+                plan,
+                name="fehlerlauf",
+                modelle=["qwen3.5", "qwen3.5"],
+                varianten=["G", "I", "G"],
+                belege=["A.01", "a.01", "Neu", "Kaputt", "Geheim", "Fehlt"],
+            )
+            startfehler = lies_abbruch(belegauswahl.lege_belege_fest, fehlerplan)
+            assert "Modell doppelt: qwen3.5" in startfehler
+            assert "Variante doppelt: G" in startfehler
+            assert "Beleg doppelt: a.01" in startfehler
+            assert f"Datei fehlt: {referenzen / 'Neu.json'}" in startfehler
+            assert f"PDF beschädigt: {pdfs / 'Kaputt.pdf'}" in startfehler
+            assert f"PDF mit Passwort: {pdfs / 'Geheim.pdf'}" in startfehler
+            assert f"Datei fehlt: {pdfs / 'Fehlt.pdf'}" in startfehler
+            assert not (ordner / "laeufe" / "fehlerlauf").exists()
+
+            # 5. Die Auswertung braucht auch nach dem Verschieben der PDFs nur die Auswahl.
+            pdfs.rename(ordner / "verschoben")
+            assert belegauswahl.lade_belege(plan) == erwartet
+
+
+def lies_abbruch(funktion, *argumente) -> str:
+    """Ruft die Funktion auf und liefert ihre Meldungen. Ohne Abbruch bleibt der Text leer."""
+    # Der Stern sammelt alle weiteren Angaben und gibt sie unten einzeln an die Funktion weiter.
+    with redirect_stdout(StringIO()) as meldungen:
+        # sys.exit löst SystemExit aus. Der Text dahinter erscheint sonst erst am Programmende.
+        try:
+            funktion(*argumente)
+        except SystemExit as abbruch:
+            return f"{meldungen.getvalue()}{abbruch}"
+    return ""
+
+
+def vergleiche_bedingungen(plan):
+    """Vergleicht den Plan mit dem begonnenen Lauf, wie es messe_modelle beim Start tut."""
+    anfragen = anfragebau.erstelle_anfragen(plan)
+    laufumgebung.pruefe_versuchsbedingungen(plan, ["SYN-01"], anfragen)
+
+
+def pruefe_versuchsbedingungen():
+    """Prüft, dass ein Lauf nur unter unveränderten Bedingungen weitergeht."""
+    plan = replace(versuchsplan.funktionstest, name="testlauf")
+    modellangaben = {"digest": "alt", "size": 1, "size_vram": 1}
+    with TemporaryDirectory() as testordner, patch.object(dateien, "LAEUFE", Path(testordner)):
+        # 1. Beim ersten Start gibt es nichts zu vergleichen.
+        assert lies_abbruch(vergleiche_bedingungen, plan) == ""
+
+        # 2. Ein begonnener Lauf mit einer Messung darf unverändert weitergehen.
+        umgebung = {
+            "aufloesung_dpi": plan.aufloesung_dpi,
+            "zeitlimit_sekunden": plan.zeitlimit_sekunden,
+            "modelle": {"qwen3.5": modellangaben},
+        }
+        dateien.speichere_json(dateien.bestimme_umgebungsdatei(plan), umgebung)
+        messdatei = dateien.bestimme_messdatei(
+            plan=plan, modell="qwen3.5", beleg="SYN-01", variante="G"
+        )
+        messinhalt = {"anfrage": anfragebau.erstelle_anfrage("qwen3.5", "G"), "antwort": "{}"}
+        dateien.speichere_json(messdatei, messinhalt)
+        assert lies_abbruch(vergleiche_bedingungen, plan) == ""
+
+        # 3. Auflösung und Zeitlimit müssen gleich bleiben.
+        andere_aufloesung = replace(plan, aufloesung_dpi=300)
+        assert "jetzt 300 DPI" in lies_abbruch(vergleiche_bedingungen, andere_aufloesung)
+        anderes_zeitlimit = replace(plan, zeitlimit_sekunden=60)
+        assert "jetzt 60 s" in lies_abbruch(vergleiche_bedingungen, anderes_zeitlimit)
+
+        # 4. Ein geänderter Prompt stoppt den Lauf, eine beschädigte Messdatei nicht.
+        messinhalt["anfrage"] = "Anfrage mit altem Prompt"
+        dateien.speichere_json(messdatei, messinhalt)
+        assert "qwen3.5, Variante G" in lies_abbruch(vergleiche_bedingungen, plan)
+        messdatei.write_text("{", encoding="utf-8")
+        assert lies_abbruch(vergleiche_bedingungen, plan) == ""
+
+        # 5. Ein aktualisiertes Modell hat einen anderen Digest. patch.object ersetzt nur
+        # innerhalb dieses Blocks die Abfrage bei Ollama.
+        speichern = laufumgebung.speichere_umgebung
+        with patch.object(ollama_aufruf, "lies_modellangaben", return_value=modellangaben):
+            assert lies_abbruch(speichern, plan, "qwen3.5") == ""
+        aktualisiert = {"digest": "neu", "size": 1, "size_vram": 1}
+        with patch.object(ollama_aufruf, "lies_modellangaben", return_value=aktualisiert):
+            assert "aktualisiert" in lies_abbruch(speichern, plan, "qwen3.5")
 
 
 def pruefe_messdateien():
@@ -111,10 +420,10 @@ def pruefe_messdateien():
             varianten=["G", "I"],
         )
         datei_g = dateien.bestimme_messdatei(
-            plan=plan, modell="testmodell", belegnummer=1, variante="G"
+            plan=plan, modell="testmodell", beleg="SYN-01", variante="G"
         )
         datei_i = dateien.bestimme_messdatei(
-            plan=plan, modell="testmodell", belegnummer=1, variante="I"
+            plan=plan, modell="testmodell", beleg="SYN-01", variante="I"
         )
         berichtsordner = ordner / "berichte"
 
@@ -149,7 +458,7 @@ def pruefe_messdateien():
         ]
         for messinhalt in ungueltige_messdateien:
             datei_g.write_text(messinhalt, encoding="utf-8")
-            assert laden.lade_messungen(plan) == [], messinhalt
+            assert laden.lade_messungen(plan, ["SYN-01"]) == [], messinhalt
 
         # 5. Ohne Messungen bleibt nur das eigene Bild im Berichtsordner.
         ablauf.werte_messungen_aus(plan, berichtsordner)

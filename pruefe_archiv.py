@@ -9,6 +9,7 @@ import sys
 
 import pandas
 
+import belegauswahl
 import dateien
 import sonderfaelle
 import versuchsplan
@@ -26,15 +27,13 @@ tabelle = pandas.read_csv(
 # 2. Jede Kombination aus Modell, Beleg, Variante und Feld muss genau einmal vorkommen.
 # Eine doppelte Zeile kann eine fehlende ersetzen. Die Zeilenzahl allein genügt deshalb nicht.
 plan = versuchsplan.archiv900
-belegnamen = []
-for belegnummer in plan.belege:
-    belegnamen.append(dateien.bestimme_belegname(belegnummer))
+belege = belegauswahl.lade_belege(plan)
 
 # Ein MultiIndex fasst mehrere Spalten zu einem Schlüssel zusammen.
 # from_product bildet alle Kombinationen, etwa ("qwen3.5", "SYN-01", "G", "IBAN").
 schluesselspalten = ["modell", "beleg", "variante", "feld"]
 erwartete_kombinationen = pandas.MultiIndex.from_product(
-    [plan.modelle, belegnamen, plan.varianten, bewertung.FELDER], names=schluesselspalten
+    [plan.modelle, belege, plan.varianten, bewertung.FELDER], names=schluesselspalten
 )
 # groupby gruppiert gleiche Schlüssel. size zählt die Zeilen je Gruppe.
 gruppen = tabelle.groupby(schluesselspalten)
@@ -104,5 +103,10 @@ sonderfaelle.pruefe_betraege()
 sonderfaelle.pruefe_schreibweisen()
 sonderfaelle.pruefe_antworten()
 sonderfaelle.pruefe_exakte_treffer()
+sonderfaelle.pruefe_leistungswerte()
+sonderfaelle.pruefe_messzeiten()
+sonderfaelle.pruefe_gpu_werte()
+sonderfaelle.pruefe_belegauswahl()
+sonderfaelle.pruefe_versuchsbedingungen()
 sonderfaelle.pruefe_messdateien()
 print("Alle Prüfungen der Sonderfälle bestanden.")

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from functools import partial
 
+import messwerte
 from auswerten import normalisierung
 
 FELDER = [
@@ -40,7 +41,7 @@ def pruefe_messung(antwort, fehler, stoppgrund) -> GeleseneAntwort:
     if fehler is not None:
         return GeleseneAntwort(ausgabe={}, fehler=fehler)
     # Eine Teilantwort kann gültiges JSON sein. Am Tokenlimit zählt trotzdem kein Feld.
-    if stoppgrund == "length":
+    if stoppgrund == messwerte.TOKENLIMIT:
         return GeleseneAntwort(ausgabe={}, fehler="Tokenlimit erreicht")
     return lies_antwort(antwort)
 

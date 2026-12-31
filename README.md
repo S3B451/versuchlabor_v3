@@ -1,4 +1,4 @@
-# Versuchslabor für Rechnungsdaten, Fassung 2
+# Versuchslabor für Rechnungsdaten, Fassung 3
 
 Fünf lokale Modelle lesen Rechnungen aus. Das Labor zeigt, welcher Prompt mit welchem Schema am besten funktioniert.
 
@@ -24,17 +24,18 @@ Gebraucht werden Python 3.11 und der Ordner `../../rechnungen_synthetisch`. Er l
 
 1. In [versuchsplan.py](versuchsplan.py) oben in `waehle_plan` den gewünschten Plan eintragen.
 2. Ollama starten.
-3. Das Labor starten. Es befragt erst die Modelle und wertet dann die Messungen aus.
+3. Optional vor dem Lauf die [Aufzeichnung des Grafikspeichers](#grafikspeicher-aufzeichnen) starten.
+4. Das Labor starten. Es befragt erst die Modelle und wertet dann die Messungen aus.
 
    ```powershell
    python main.py
    ```
 
-Das Ergebnis liegt in `ergebnisse/<Name des Plans>`: `auswertung.xlsx` mit Rangliste, Fehlern und allen Werten, dazu die Diagramme.
+Im Ordner `ergebnisse/<Name des Plans>` liegen die Diagramme und `auswertung.xlsx` mit Rangliste, Fehlern und allen Werten. Bei Läufen mit Leistungsdaten kommen zwei Zeitblätter hinzu.
 
 **Archiv prüfen.** Für den Plan `archiv900` entfällt der Messschritt automatisch. Das Archiv bleibt auch dann unverändert, wenn eine Datei fehlt. Ollama wird dafür nicht gebraucht.
 
-**Eigene Läufe nur auswerten.** In [main.py](main.py) die Zeile `messen.ablauf.messe_modelle(plan)` auskommentieren. Ollama wird dann nicht gebraucht.
+**Eigene Läufe nur auswerten.** In [main.py](main.py) die Zeile `messen.ablauf.messe_modelle(plan)` auskommentieren. Dafür genügen die gespeicherten Messungen, die Belegliste und die Referenzwerte. Die PDFs werden nicht geöffnet.
 
 ## Neuen Plan anlegen
 
@@ -43,7 +44,64 @@ In `versuchsplan.py` einen vorhandenen Plan kopieren, umbenennen und anpassen. D
 - `"G"` nimmt Prompt und Schema aus `katalog/varianten/G`.
 - `"F_mit_B"` nimmt den Prompt aus F und das Schema aus B.
 - `messordner` bleibt `None`. Nur `archiv900` nennt dort einen eigenen Ordner.
-- Wer Prompt, Schema, Auflösung oder eine Modelleinstellung ändert, gibt dem Plan einen neuen Namen. Sonst mischen sich alte und neue Messungen.
+- Wer Prompt, Schema, Auflösung, Zeitlimit oder eine Modelleinstellung ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Auch ein bei Ollama aktualisiertes Modell stoppt den Lauf. Ein Update von Ollama selbst oder des Grafiktreibers bemerkt das Labor nicht.
+- Jedes Modell und jede Variante steht im Plan nur einmal. Für Wiederholungen bekommt jeder Durchgang einen eigenen Plannamen.
+
+## Belege auswählen
+
+Für einen eigenen Batch legst du die PDFs und ihre Referenzwerte in zwei Ordner. Jedes Paar hat denselben Dateinamen bis auf die Endung.
+
+```text
+eingaben/hauptuntersuchung/
+    belege/
+        Rechnung 01.pdf
+        Rechnung 02.pdf
+    referenzen/
+        Rechnung 01.json
+        Rechnung 02.json
+```
+
+Im Versuchsplan legst du mit zwei Einträgen fest, welche Belege das Labor verarbeitet.
+
+| Auswahl | `batch` | `belege` |
+|---|---|---|
+| Alle PDFs in alphabetischer Reihenfolge | `"hauptuntersuchung"` | `None` |
+| Eigene Reihenfolge, Dateinamen ohne Endung | `"hauptuntersuchung"` | `["Rechnung 02", "Rechnung 01"]` |
+| Synthetische Belege nach Nummer | `"synthetisch"` | `[4, 11, 20]` |
+
+Vor der ersten Modellanfrage öffnet das Labor jede PDF einmal. Es meldet alle doppelten Modelle, Varianten und Belege, fehlende Dateien und PDFs, die beschädigt oder mit einem Passwort geschützt sind. Sobald die Prüfung bestanden ist, speichert es Batch und Reihenfolge in `laeufe/<Plan>/belege.json`. Beim Neustart und Auswerten gilt diese Liste. **Gib dem Plan einen neuen Namen, wenn du den Batch oder die Auswahl änderst.** Nennt der Plan andere Belege als die gespeicherte Auswahl, stoppt das Labor mit einem Hinweis. Später hinzugefügte PDFs bleiben bei `belege=None` ohne Hinweis außen vor. Die Startmeldung zeigt, wie viele Belege ausgewählt sind.
+
+## Messablauf und Zeiten
+
+Das Labor liest Prompts, Schemas und Modelleinstellungen einmal beim Start. Änderungen am Katalog wirken erst beim nächsten Start.
+
+Es geht für jedes Modell eine Variante nach der anderen durch. Vor der ersten offenen Messung je Modell lädt es das Modell mit der synthetischen Rechnung SYN-19. Ist SYN-19 selbst zuerst an der Reihe, verwendet es SYN-01. Ein bereits vollständiger Lauf braucht keinen Aufwärmaufruf.
+
+Der Aufwärmaufruf zählt für die Auswertung nicht mit. Schlägt er fehl, vermerkt das Labor die Ursache bei der ersten anschließenden Messung. Beim Fortsetzen wärmt es nur Modelle mit offenen Messungen erneut auf.
+
+In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen der PDF bis zur Antwort dauerte. Die JSON-Prüfung folgt erst in der Auswertung. `umgebung.json` im Laufordner enthält die verwendete Auflösung, die Ollama-Version sowie Angaben zur Grafikkarte und zu den geladenen Modellen. Die [Systematik](SYSTEMATIK.md) erklärt die einzelnen Werte.
+
+### Zeiten in Excel lesen
+
+- **Messzeiten** zeigt jeden gespeicherten Modellaufruf einmal. Filtere nach `regulaer`, um die Aufrufe für die Zeitkennzahlen zu sehen. Die Spalte `cache` unterscheidet `mit`, `ohne` und `unbekannt`.
+- **Zeitübersicht** fasst die Aufrufe je Modell und Variante zusammen. Wähle in `seitenklasse` entweder `Gesamt` oder die gewünschte Seitenzahl. Spalten mit `bis_antwort` messen vom Öffnen der PDF bis zur Antwort, Spalten mit `inferenz` nur die Rechenzeit von Ollama ohne Laden. Die Spalte `sekunden_median` in der Rangliste enthält dagegen die Gesamtdauer laut Ollama und berücksichtigt alle Aufrufe mit einer Dauer.
+
+Ein technischer Fehler, ein Abbruch am Tokenlimit oder unbrauchbares JSON zählt als Fehlschlag. Fehlschläge, fehlende Pflichtschlüssel, Wartezeiten nach Verbindungsfehlern und fehlgeschlagenes Aufwärmen schließen den Aufruf aus den Zeitkennzahlen aus. Eine Antwort mit allen Schlüsseln kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.
+
+Ohne GPU-Aufzeichnung bleiben die Speicherwerte leer. Fehlt in einer Messdatei ein einzelner Messwert, bleibt nur dieser leer. Fehlt eine Pflichtangabe wie die Seitenzahl, zählt die Messung in der Rangliste, aber nicht in den Zeitblättern. Das Labor meldet, wie viele Messungen das betrifft. Ohne Leistungsdaten bleiben die drei bisherigen Excel-Blätter erhalten. Für neue Zeitblätter genügt es, einen Lauf mit vorhandenen Leistungsdaten erneut auszuwerten.
+
+## Grafikspeicher aufzeichnen
+
+1. Öffne ein zweites PowerShell-Fenster im Laborordner. Verwende den Namen des aktiven Plans aus [versuchsplan.py](versuchsplan.py). Für `vergleich01` lautet der Befehl
+
+   ```powershell
+   .\grafikspeicher.ps1 vergleich01
+   ```
+
+2. Warte kurz, damit die erste Probe vor der ersten Messung liegt. Starte dann im ersten Fenster `python main.py`.
+3. Beende die Aufzeichnung nach dem Messlauf im zweiten Fenster mit **Strg+C**. Starte sie beim Fortsetzen des Versuchs unter demselben Plannamen erneut.
+
+[grafikspeicher.ps1](grafikspeicher.ps1) ruft `nvidia-smi` für GPU 0 auf. Jeder Start erzeugt im Laufordner eine eigene `gpu_*.csv`. Das Fenster zeigt den Pfad an. Die Aufzeichnung umfasst den Speicher aller Programme auf der Karte. Die CSV-Dateien bleiben unabhängig vom Excel-Bericht erhalten.
 
 ## Gut zu wissen
 
@@ -55,7 +113,18 @@ In `versuchsplan.py` einen vorhandenen Plan kopieren, umbenennen und anpassen. D
 - Ist Ollama nicht erreichbar, wartet das Programm und versucht es erneut. Die Wartezeit steht im Plan.
 - Meldet Ollama einen Fehler oder läuft das Zeitlimit ab, wird das gespeichert. Alle acht Felder zählen dann als „Technisch fehlend“. Zum Wiederholen die Messdatei unter `laeufe` löschen.
 - Am Tokenlimit bleibt die Teilantwort zur Fehlersuche erhalten. Sie erhält keine Treffer. Bei technischen Fehlern, ungültigem JSON, doppelten Schlüsseln oder fehlenden Feldern erklärt die Spalte `ursache` den Grund.
-- Für ein neues Modell den Eintrag in [katalog/modelle.json](katalog/modelle.json) ergänzen. Eigene Nachrichtenformate stehen in [messen/anfragebau.py](messen/anfragebau.py).
+
+## Ein Modell ergänzen
+
+Für ein Modell mit bekanntem Nachrichtenformat genügt ein Eintrag in [katalog/modelle.json](katalog/modelle.json). Kopiere einen passenden Eintrag und passe Modellname und Optionen an. Verwende den neuen Katalognamen im Versuchsplan.
+
+| `nachrichtenformat` | So erhält das Modell die Aufgabe |
+|---|---|
+| `standard` | Systemtext und Auftrag mit eingebettetem Schema |
+| `granite` | Wie `standard`. Nur bei Prompt A bleibt der englische Zusatz aus der ersten Versuchsreihe erhalten. |
+| `nuextract` | Vorlage und Anweisung als eigene Nachrichten. Nur dieses Format braucht `template.json` aus dem Ordner des Schemas. |
+
+Unabhängig davon legt `format` fest, was Ollama bei der Antwort erzwingt. `schema` gibt das vollständige Schema vor, `json` verlangt gültiges JSON.
 
 ## Prüfen, ob die Auswertung noch stimmt
 

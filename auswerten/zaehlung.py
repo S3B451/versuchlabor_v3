@@ -3,7 +3,7 @@
 import pandas
 
 
-def erstelle_rangliste(plan, tabelle, vollstaendig):
+def erstelle_rangliste(plan, tabelle, vollstaendig, geplant):
     """Zählt je Variante die Treffer und sortiert nur bei vollständigen Läufen nach Erfolg."""
     # Die Rangliste beginnt als leere Tabelle und bekommt eine Spalte nach der anderen.
     # pandas ordnet die Werte dabei über den Namen der Variante zu.
@@ -43,7 +43,7 @@ def erstelle_rangliste(plan, tabelle, vollstaendig):
     # 5. Auch Varianten ohne Messungen in der Reihenfolge des Plans anzeigen
     # reindex ergänzt fehlende Zeilen. Die bisherigen Spalten enthalten nur Anzahlen.
     variantenuebersicht = rangliste.reindex(plan.varianten, fill_value=0)
-    variantenuebersicht["geplant"] = len(plan.modelle) * len(plan.belege)
+    variantenuebersicht["geplant"] = geplant
     # Ohne Messung teilt pandas hier 0 durch 0. Die Quote bleibt dann offen.
     # Null Prozent bedeutet dagegen, dass von den geprüften Feldern keines richtig war.
     trefferanteil = variantenuebersicht["richtig"] / variantenuebersicht["felder"]

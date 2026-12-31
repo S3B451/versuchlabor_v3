@@ -2,14 +2,9 @@
 
 import pymupdf
 
-import dateien
 
-
-def wandle_beleg_um(belegnummer, aufloesung_dpi) -> list[bytes]:
+def wandle_beleg_um(pdf_datei, aufloesung_dpi) -> list[bytes]:
     """Liefert je Seite des Belegs den Inhalt einer PNG-Datei."""
-    belegname = dateien.bestimme_belegname(belegnummer)
-    pdf_datei = dateien.BELEGE / f"{belegname}.pdf"
-
     bilder = []
     # with schließt die Datei am Ende des Blocks, auch bei einem Fehler.
     with pymupdf.open(pdf_datei) as pdf:
