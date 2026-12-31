@@ -40,7 +40,8 @@ In `versuchsplan.py` einen vorhandenen Plan kopieren, umbenennen und anpassen. D
 
 - `"G"` nimmt Prompt und Schema aus `katalog/varianten/G`.
 - `"F_mit_B"` nimmt den Prompt aus F und das Schema aus B.
-- Wer Prompt, Schema, Auflösung, Zeitlimit oder eine Modelleinstellung ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Das gilt auch, wenn du Modelle oder Varianten hinzufügst oder weglässt. Gibt es noch keine Messungen, kannst du stattdessen den Ordner `laeufe/<Plan>` löschen. Neu geladene Modelle und Updates von Ollama oder dem Grafiktreiber bemerkt es nicht. Führe deshalb während eines Laufs kein `ollama pull` aus.
+- Modelle und Varianten kannst du später im selben Plan ergänzen oder weglassen. Das Labor misst nur, was noch fehlt. Für einen neuen Prompt oder ein neues Schema legst du deshalb am besten einen neuen Variantenordner an.
+- Wer Auflösung, Zeitlimit, eine Modelleinstellung oder den Text einer vorhandenen Variante ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Gibt es noch keine Messungen, kannst du stattdessen den Ordner `laeufe/<Plan>` löschen. Neu geladene Modelle und Updates von Ollama oder dem Grafiktreiber bemerkt es nicht. Führe deshalb während eines Laufs kein `ollama pull` aus.
 - Jedes Modell und jede Variante steht im Plan nur einmal. Für Wiederholungen bekommt jeder Durchgang einen eigenen Plannamen.
 
 ## Belege auswählen
@@ -65,7 +66,7 @@ Im Versuchsplan legst du mit zwei Einträgen fest, welche Belege das Labor verar
 | Eigene Reihenfolge, Dateinamen ohne Endung | `"hauptuntersuchung"` | `["Rechnung 02", "Rechnung 01"]` |
 | Synthetische Belege nach Nummer | `"synthetisch"` | `[4, 11, 20]` |
 
-Vor der ersten Modellanfrage öffnet das Labor jede PDF einmal. Es meldet alle doppelten Modelle, Varianten und Belege, fehlende Dateien und PDFs, die beschädigt oder mit einem Passwort geschützt sind. Sobald die Prüfung bestanden ist, speichert es Batch und Reihenfolge in `laeufe/<Plan>/belege.json`. Beim Neustart und Auswerten gilt diese Liste. **Gib dem Plan einen neuen Namen, wenn du den Batch oder die Auswahl änderst.** Nennt der Plan andere Belege als die gespeicherte Auswahl, stoppt das Labor mit einem Hinweis. Später hinzugefügte PDFs bleiben bei `belege=None` ohne Hinweis außen vor. Die Startmeldung zeigt, wie viele Belege ausgewählt sind.
+Vor der ersten Modellanfrage öffnet das Labor jede PDF einmal. Es meldet doppelte Einträge bei Modellen, Varianten und Belegen, fehlende Dateien und PDFs, die beschädigt oder mit einem Passwort geschützt sind. Sobald die Prüfung bestanden ist, speichert es Batch und Reihenfolge in `laeufe/<Plan>/belege.json`. Beim Neustart und Auswerten gilt diese Liste. **Gib dem Plan einen neuen Namen, wenn du den Batch oder die Auswahl änderst.** Nennt der Plan andere Belege als die gespeicherte Auswahl, stoppt das Labor mit einem Hinweis. Später hinzugefügte PDFs bleiben bei `belege=None` ohne Hinweis außen vor. Die Startmeldung zeigt, wie viele Belege ausgewählt sind.
 
 ## Messablauf und Zeiten
 
@@ -87,7 +88,7 @@ Ein technischer Fehler, ein Abbruch am Tokenlimit oder unbrauchbares JSON zählt
 ## Gut zu wissen
 
 - Ein Neustart überspringt jede vorhandene Messdatei, auch einen gespeicherten Fehler. Während des Schreibens endet der Dateiname auf `.json.tmp`. Nach einem Abbruch genügt ein Neustart, um diese Messung zu wiederholen.
-- Bei fehlenden Messdateien erscheint ein Zwischenstand in Planreihenfolge. `gemessen` und `geplant` zeigen den Umfang je Variante. Ohne Messung bleibt die Quote offen.
+- Fehlen noch Messungen, ist die Rangliste vorläufig. `gemessen` und `geplant` zeigen den Umfang je Variante. Vergleiche Quoten erst, wenn beide Zahlen überall gleich sind, denn eine Variante mit wenigen leichten Belegen kann sonst vorne stehen. Varianten ohne Messung fehlen in der Liste.
 - Beim erneuten Auswerten überschreibt das Labor den alten Bericht. Hast du alle Messungen einer Variante gelöscht, bleibt ihr altes Diagramm `felder_<Variante>.png` liegen.
 - `messungen_komplett` zählt Modellaufrufe mit acht richtigen Feldern. Ein Beleg kann bei fünf Modellen bis zu fünfmal zählen.
 - Ist Ollama nicht erreichbar, wartet das Programm und versucht es erneut. Die Wartezeit steht in [messen/ollama_aufruf.py](messen/ollama_aufruf.py).

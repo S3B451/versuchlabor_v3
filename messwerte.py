@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-NANOSEKUNDEN_JE_SEKUNDE = 1_000_000_000
 # Diesen Stoppgrund meldet Ollama, wenn die Antwort am Tokenlimit abbricht.
 TOKENLIMIT = "length"
 

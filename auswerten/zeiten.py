@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pandas
 
-import messwerte
+NANOSEKUNDEN_JE_SEKUNDE = 1_000_000_000
 
 
 # @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
@@ -16,7 +16,7 @@ class Messzeit:
     seiten: int
     seitenklasse: str
     regulaer: bool
-    fehlschlag: bool
+    # Die Ursache eines Fehlschlags, sonst None
     ursache: str | None
     verbindungsversuche: int
     bis_antwort_sekunden: float
@@ -32,19 +32,12 @@ class Messzeit:
     kontext_prozent: float | None
 
 
-@dataclass
-class Zeitbericht:
-    messzeiten: pandas.DataFrame
-    uebersicht: pandas.DataFrame
-
-
 def erstelle_messzeit(messung, gelesene_antwort):
     """Überträgt die Leistungswerte eines Aufrufs in eine Zeile des Blatts Messzeiten."""
     leistung = messung.leistung
-    fehlschlag = gelesene_antwort.fehler is not None
     # Nur ungestörte Aufrufe zählen für die Zeitkennzahlen. Ab dem zweiten
     # Verbindungsversuch enthält die Dauer auch die Wartezeit auf Ollama.
-    regulaer = not fehlschlag and leistung.verbindungsversuche == 1
+    regulaer = gelesene_antwort.fehler is None and leistung.verbindungsversuche == 1
     return Messzeit(
         modell=messung.modell,
         variante=messung.variante,
@@ -52,7 +45,6 @@ def erstelle_messzeit(messung, gelesene_antwort):
         seiten=leistung.seiten,
         seitenklasse=bestimme_seitenklasse(leistung.seiten),
         regulaer=regulaer,
-        fehlschlag=fehlschlag,
         ursache=gelesene_antwort.fehler,
         verbindungsversuche=leistung.verbindungsversuche,
         bis_antwort_sekunden=leistung.bis_antwort_sekunden,
@@ -73,7 +65,7 @@ def berechne_sekunden(nanosekunden) -> float | None:
     """Rechnet Nanosekunden in Sekunden um. Aus 500 Millionen wird 0,5."""
     if nanosekunden is None:
         return None
-    return nanosekunden / messwerte.NANOSEKUNDEN_JE_SEKUNDE
+    return nanosekunden / NANOSEKUNDEN_JE_SEKUNDE
 
 
 def berechne_inferenz_sekunden(leistung) -> float | None:
@@ -104,12 +96,6 @@ def bestimme_seitenklasse(seiten):
     return "über 10"
 
 
-def erstelle_zeitbericht(messzeiten):
-    """Erstellt die Tabellen für die Blätter Messzeiten und Zeitübersicht."""
-    tabelle = pandas.DataFrame(messzeiten)
-    return Zeitbericht(messzeiten=tabelle, uebersicht=erstelle_uebersicht(tabelle))
-
-
 def erstelle_uebersicht(tabelle):
     """Zählt je Modell und Variante alle Aufrufe und fasst die regulären Zeiten zusammen."""
     # 1. Jeden Aufruf zweimal aufführen: unter „Gesamt“ und unter seiner Seitenklasse
@@ -127,11 +113,12 @@ def erstelle_uebersicht(tabelle):
     # 3. Je Modell, Variante und Seitenklasse zusammenfassen
     # agg berechnet mehrere Kennzahlen auf einmal. Links steht der neue Name, rechts die Spalte
     # und die Rechenart. size zählt die Aufrufe, sum zählt jedes True.
+    # count zählt nur Aufrufe mit einer Ursache.
     je_gruppe = gruppen.groupby(["modell", "variante", "seitenklasse"], as_index=False)
     return je_gruppe.agg(
         anzahl=("beleg", "size"),
         regulaer=("regulaer", "sum"),
-        fehlschlaege=("fehlschlag", "sum"),
+        fehlschlaege=("ursache", "count"),
         bis_antwort_median_sekunden=("antwortzeit", "median"),
         bis_antwort_mittelwert_sekunden=("antwortzeit", "mean"),
         inferenz_median_sekunden=("inferenzzeit", "median"),

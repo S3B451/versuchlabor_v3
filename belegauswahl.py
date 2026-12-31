@@ -84,14 +84,11 @@ def pruefe_eingaben(plan, belege):
         )
 
     # 1. Alle Fehler sammeln, damit du sie auf einmal beheben kannst
-    # Zwei gleiche Einträge würden dieselbe Messdatei zweimal schreiben.
     fehler = []
-    for modell in suche_doppelte(plan.modelle):
-        fehler.append(f"Modell doppelt: {modell}")
-    for variante in suche_doppelte(plan.varianten):
-        fehler.append(f"Variante doppelt: {variante}")
-    for beleg in suche_doppelte(belege):
-        fehler.append(f"Beleg doppelt: {beleg}")
+    for eintraege in [plan.modelle, plan.varianten, belege]:
+        # Ein doppelter Eintrag würde doppelt zählen. Eine Menge (set) enthält jeden nur einmal.
+        if len(set(eintraege)) < len(eintraege):
+            fehler.append(f"Doppelter Eintrag in {eintraege}")
 
     for beleg in belege:
         # is_file prüft nur, ob die Datei existiert. Die Referenzwerte bleiben ungelesen.
@@ -109,20 +106,6 @@ def pruefe_eingaben(plan, belege):
         for meldung in fehler:
             print(meldung)
         sys.exit(f"Der Lauf {plan.name} startet erst, wenn die Eingaben korrigiert sind.")
-
-
-def suche_doppelte(eintraege) -> list[str]:
-    """Nennt jeden Eintrag, der schon einmal vorkam. Aus ["G", "I", "G"] wird ["G"]."""
-    doppelte = []
-    # Eine Menge (set) merkt sich jeden Wert nur einmal und findet ihn schnell wieder.
-    bisherige = set()
-    for eintrag in eintraege:
-        # Unter Windows bezeichnen "Rechnung" und "rechnung" dieselbe Datei.
-        kleingeschrieben = eintrag.lower()
-        if kleingeschrieben in bisherige:
-            doppelte.append(eintrag)
-        bisherige.add(kleingeschrieben)
-    return doppelte
 
 
 def suche_pdf_fehler(pdf) -> str | None:

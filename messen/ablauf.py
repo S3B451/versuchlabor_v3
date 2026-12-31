@@ -1,8 +1,9 @@
 """Befragt die Modelle und speichert jede Messung als JSON-Datei."""
 
 import time
-from dataclasses import asdict, dataclass
-from pathlib import Path
+from dataclasses import asdict
+
+import ollama
 
 import belegauswahl
 import dateien
@@ -12,107 +13,79 @@ from messen import anfragebau, laufumgebung, ollama_aufruf, pdf_bilder
 
 def messe_modelle(plan):
     """Misst je Modell und Variante alle noch offenen Belege."""
+    # 1. Belege und Anfragen festlegen. Ein Neustart ist nur unter denselben Bedingungen erlaubt.
     belege = belegauswahl.lege_belege_fest(plan)
     anfragen = anfragebau.erstelle_anfragen(plan)
-    # Ein Neustart ist nur unter denselben Bedingungen erlaubt.
     if dateien.bestimme_umgebungsdatei(plan).is_file():
         laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
     else:
         laufumgebung.speichere_umgebung(plan, anfragen)
     print(f"Der Lauf {plan.name} startet. Ausgewählte Belege: {len(belege)}.")
 
+    # 2. Alle Aufrufe nutzen dieselbe Verbindung. Ihr Aufbau dauert etwa eine Viertelsekunde.
+    verbindung = ollama.Client(host=ollama_aufruf.ADRESSE, timeout=plan.zeitlimit_sekunden)
+
+    # 3. Erst alle Belege einer Variante messen, dann die nächste. So liest das Modell seltener
+    # zweimal hintereinander dieselben Bilder und Ollama verwendet weniger aus dem Cache wieder.
     for modell in plan.modelle:
-        # 1. Messungen suchen, zu denen noch keine Datei vorliegt
-        offene_messungen = suche_offene_messungen(
-            plan=plan, modell=modell, belege=belege, anfragen=anfragen
-        )
-        if not offene_messungen:
-            continue
+        aufgewaermt = False
+        for variante in plan.varianten:
+            for beleg in belege:
+                # Eine vorhandene Messdatei überspringen, auch einen gespeicherten Fehler
+                messdatei = dateien.bestimme_messdatei(
+                    plan=plan, modell=modell, beleg=beleg, variante=variante
+                )
+                if messdatei.exists():
+                    continue
 
-        # 2. Modell vorab laden, damit die Ladezeit nicht in der ersten Messung steckt
-        waerme_modell_auf(plan, offene_messungen[0])
+                # Das Modell vorab laden, damit die Ladezeit nicht in der ersten Messung steckt
+                anfrage = anfragen[f"{modell}/{variante}"]
+                if not aufgewaermt:
+                    waerme_modell_auf(
+                        plan=plan, verbindung=verbindung, beleg=beleg, anfrage=anfrage
+                    )
+                    aufgewaermt = True
 
-        # 3. Jede Messung sofort speichern, damit sie bei einem Abbruch erhalten bleibt
-        for offene_messung in offene_messungen:
-            messung = messe_beleg(plan, offene_messung)
-            # JSON kennt keine Dataclasses. asdict macht aus der Messung ein Dictionary.
-            dateien.speichere_json(offene_messung.messdatei, asdict(messung))
-            print(
-                f"{modell}, {offene_messung.beleg}, Variante {offene_messung.variante}: "
-                f"{beschreibe_stand(messung)}"
-            )
+                # Jede Messung sofort speichern, damit sie bei einem Abbruch erhalten bleibt
+                pdf = dateien.bestimme_pdf_datei(plan, beleg)
+                messung = messe_beleg(plan=plan, verbindung=verbindung, pdf=pdf, anfrage=anfrage)
+                # JSON kennt keine Dataclasses. asdict macht aus der Messung ein Dictionary.
+                dateien.speichere_json(messdatei, asdict(messung))
+                print(f"{modell}, {beleg}, Variante {variante}: {beschreibe_stand(messung)}")
 
     print(f"Der Messschritt für den Lauf {plan.name} ist abgeschlossen.")
 
 
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
-@dataclass
-class OffeneMessung:
-    modell: str
-    beleg: str
-    variante: str
-    anfrage: dict
-    messdatei: Path
-
-
-def suche_offene_messungen(plan, modell, belege, anfragen):
-    """Listet die Messungen eines Modells auf, zu denen es noch keine Messdatei gibt."""
-    offene_messungen = []
-    # Erst alle Belege einer Variante, dann die nächste. So liest das Modell seltener zweimal
-    # hintereinander dieselben Bilder und Ollama verwendet weniger aus dem Cache wieder.
-    for variante in plan.varianten:
-        for beleg in belege:
-            messdatei = dateien.bestimme_messdatei(
-                plan=plan, modell=modell, beleg=beleg, variante=variante
-            )
-            # Beim Neustart überspringen wir jede vorhandene Messdatei.
-            # Das gilt auch für gespeicherte Fehler.
-            if messdatei.exists():
-                continue
-            offene_messung = OffeneMessung(
-                modell=modell,
-                beleg=beleg,
-                variante=variante,
-                anfrage=anfragen[(modell, variante)],
-                messdatei=messdatei,
-            )
-            offene_messungen.append(offene_messung)
-    return offene_messungen
-
-
-def waerme_modell_auf(plan, erste_messung):
+def waerme_modell_auf(plan, verbindung, beleg, anfrage):
     """Lädt das Modell mit einer anderen Rechnung und meldet einen möglichen Fehler."""
     # 1. Eine synthetische Rechnung wählen, die nicht gleich danach gemessen wird
     startrechnung = "SYN-19"
-    if erste_messung.beleg == startrechnung:
+    if beleg == startrechnung:
         startrechnung = "SYN-01"
-    modell = erste_messung.modell
-    print(f"{modell} wird mit {startrechnung} aufgewärmt.")
+    print(f"{anfrage['model']} wird mit {startrechnung} aufgewärmt.")
 
-    # 2. Das Modell wie bei einer Messung befragen. Die Antwort brauchen wir nicht.
+    # 2. Wie bei einer Messung vorgehen. Die Antwort brauchen wir nicht.
     pdf = dateien.SYNTHETISCHE_BELEGE / f"{startrechnung}.pdf"
-    bilder = pdf_bilder.wandle_beleg_um(pdf, plan.aufloesung_dpi)
-    aufwaermung = ollama_aufruf.befrage_modell(plan, erste_messung.anfrage, bilder)
+    aufwaermung = messe_beleg(plan=plan, verbindung=verbindung, pdf=pdf, anfrage=anfrage)
 
     # 3. Einen Fehler nur melden. Gemessen wird trotzdem.
     if aufwaermung.fehler is not None:
         print(
-            f"{modell} – Aufwärmen fehlgeschlagen. Die erste Messung kann länger dauern. "
+            "Das Aufwärmen ist fehlgeschlagen. Die erste Messung kann länger dauern. "
             f"{aufwaermung.fehler}"
         )
 
 
-def messe_beleg(plan, offene_messung) -> ollama_aufruf.Messung:
+def messe_beleg(plan, verbindung, pdf, anfrage) -> ollama_aufruf.Messung:
     """Misst einen Beleg vom Öffnen der PDF bis zur Antwort des Modells."""
     # 1. PDF in Bilder umwandeln und dabei die Uhr starten
-    pdf = dateien.bestimme_pdf_datei(plan, offene_messung.beleg)
     # perf_counter ist eine Stoppuhr. Sie läuft unabhängig von der Uhrzeit des Rechners.
     start = time.perf_counter()
     bilder = pdf_bilder.wandle_beleg_um(pdf, plan.aufloesung_dpi)
     pdf_sekunden = time.perf_counter() - start
 
     # 2. Modell befragen
-    messung = ollama_aufruf.befrage_modell(plan, offene_messung.anfrage, bilder)
+    messung = ollama_aufruf.befrage_modell(verbindung, anfrage, bilder)
     bis_antwort_sekunden = time.perf_counter() - start
 
     # 3. Die selbst gemessenen Werte neben den Angaben von Ollama eintragen

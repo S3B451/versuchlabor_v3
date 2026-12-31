@@ -2,7 +2,6 @@
 
 import copy
 import time
-from contextlib import closing
 from dataclasses import dataclass
 
 import httpx
@@ -27,7 +26,7 @@ class Messung:
     leistung: messwerte.Leistung
 
 
-def befrage_modell(plan, anfrage, bilder):
+def befrage_modell(verbindung, anfrage, bilder):
     """Liefert die Antwort oder den technischen Fehler mit den verfügbaren Messwerten."""
     # 1. Bilder in eine Kopie der Nachrichten einfügen
     # deepcopy kopiert auch die Dictionaries innerhalb der Liste.
@@ -35,40 +34,33 @@ def befrage_modell(plan, anfrage, bilder):
     nachrichten = copy.deepcopy(anfrage["messages"])
     nachrichten[-1]["images"] = bilder
 
-    # 2. Verbindung vorbereiten
-    verbindung = ollama.Client(host=ADRESSE, timeout=plan.zeitlimit_sekunden)
-
-    # 3. Anfrage senden, bis eine Antwort oder ein Fehler vorliegt
+    # 2. Anfrage senden, bis eine Antwort oder ein Fehler vorliegt
     leistung = messwerte.Leistung()
     ollama_antwort = None
     fehler = None
-    # closing schließt die Verbindung am Ende des Blocks, auch wenn das Programm abbricht.
-    with closing(verbindung):
-        while ollama_antwort is None and fehler is None:
-            leistung.verbindungsversuche += 1
-            try:
-                # chat wartet, bis die Antwort vollständig ist oder das Zeitlimit abläuft.
-                ollama_antwort = verbindung.chat(
-                    model=anfrage["model"],
-                    messages=nachrichten,
-                    options=anfrage["options"],
-                    format=anfrage["format"],
-                    think=anfrage["think"],
-                    # Das Modell bleibt geladen, damit die nächste Anfrage schneller beginnt.
-                    keep_alive=MODELL_GELADEN_HALTEN,
-                )
-            # Ollama braucht zu lange oder meldet einen Fehler: festhalten und weitermachen.
-            except (httpx.TimeoutException, ollama.ResponseError) as ursache:
-                # __name__ liefert die Art des Fehlers als Text, zum Beispiel ReadTimeout.
-                fehler = f"{type(ursache).__name__}: {ursache}"
-            # Ollama ist nicht da: warten und noch einmal versuchen.
-            except (ConnectionError, httpx.TransportError):
-                print(
-                    f"Ollama ist nicht erreichbar. Neuer Versuch in {WARTEZEIT_SEKUNDEN} Sekunden."
-                )
-                time.sleep(WARTEZEIT_SEKUNDEN)
+    while ollama_antwort is None and fehler is None:
+        leistung.verbindungsversuche += 1
+        try:
+            # chat wartet, bis die Antwort vollständig ist oder das Zeitlimit abläuft.
+            ollama_antwort = verbindung.chat(
+                model=anfrage["model"],
+                messages=nachrichten,
+                options=anfrage["options"],
+                format=anfrage["format"],
+                think=anfrage["think"],
+                # Das Modell bleibt geladen, damit die nächste Anfrage schneller beginnt.
+                keep_alive=MODELL_GELADEN_HALTEN,
+            )
+        # Ollama braucht zu lange oder meldet einen Fehler: festhalten und weitermachen.
+        except (httpx.TimeoutException, ollama.ResponseError) as ursache:
+            # __name__ liefert die Art des Fehlers als Text, zum Beispiel ReadTimeout.
+            fehler = f"{type(ursache).__name__}: {ursache}"
+        # Ollama ist nicht da: warten und noch einmal versuchen.
+        except (ConnectionError, httpx.TransportError):
+            print(f"Ollama ist nicht erreichbar. Neuer Versuch in {WARTEZEIT_SEKUNDEN} Sekunden.")
+            time.sleep(WARTEZEIT_SEKUNDEN)
 
-    # 4. Bei einem Fehler gibt es weder eine Antwort noch Angaben von Ollama
+    # 3. Bei einem Fehler gibt es weder eine Antwort noch Angaben von Ollama
     if fehler is not None:
         return Messung(
             anfrage=anfrage,
@@ -78,7 +70,7 @@ def befrage_modell(plan, anfrage, bilder):
             leistung=leistung,
         )
 
-    # 5. Die Angaben von Ollama unverändert übernehmen
+    # 4. Die Angaben von Ollama unverändert übernehmen
     leistung.total_duration = ollama_antwort.total_duration
     leistung.load_duration = ollama_antwort.load_duration
     leistung.prompt_eval_duration = ollama_antwort.prompt_eval_duration

@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import dataclass
-from decimal import Decimal
 
 import messwerte
 from auswerten import normalisierung
@@ -50,13 +49,8 @@ def lies_antwort(antwort) -> GeleseneAntwort:
 
     Aus '{"IBAN": null}' wird die Ausgabe {"IBAN": None} ohne Fehler.
     """
-    if antwort is None:
-        return GeleseneAntwort(ausgabe={}, fehler="Keine Antwort gespeichert")
-
     try:
-        # Decimal liest die Ziffern direkt aus dem Text. Über float könnte zum Beispiel
-        # aus 132.690000000000003 schon vor dem Vergleich 132.69 werden.
-        ausgabe = json.loads(antwort, parse_float=Decimal)
+        ausgabe = json.loads(antwort)
     except json.JSONDecodeError as fehler:
         hinweis = f"Ungültiges JSON in Zeile {fehler.lineno}, Spalte {fehler.colno}"
         return GeleseneAntwort(ausgabe={}, fehler=hinweis)

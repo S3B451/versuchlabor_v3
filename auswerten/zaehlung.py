@@ -3,8 +3,8 @@
 import pandas
 
 
-def erstelle_rangliste(plan, tabelle, vollstaendig, geplant):
-    """Zählt je Variante die Treffer und sortiert nur bei vollständigen Läufen nach Erfolg."""
+def erstelle_rangliste(tabelle, geplant):
+    """Zählt je Variante die Treffer und sortiert nach der Trefferquote."""
     # Die Rangliste beginnt als leere Tabelle und bekommt eine Spalte nach der anderen.
     # pandas ordnet die Werte dabei über den Namen der Variante zu.
     rangliste = pandas.DataFrame()
@@ -39,27 +39,19 @@ def erstelle_rangliste(plan, tabelle, vollstaendig, geplant):
     rangliste["messungen_komplett"] = messungen_je_variante.sum()
     # count zählt hier jede Messung einmal, auch wenn sie einen Fehler enthält.
     rangliste["gemessen"] = messungen_je_variante.count()
+    rangliste["geplant"] = geplant
 
-    # 5. Auch Varianten ohne Messungen in der Reihenfolge des Plans anzeigen
-    # reindex ergänzt fehlende Zeilen. Die bisherigen Spalten enthalten nur Anzahlen.
-    variantenuebersicht = rangliste.reindex(plan.varianten, fill_value=0)
-    variantenuebersicht["geplant"] = geplant
-    # Ohne Messung teilt pandas hier 0 durch 0. Die Quote bleibt dann offen.
-    # Null Prozent bedeutet dagegen, dass von den geprüften Feldern keines richtig war.
-    trefferanteil = variantenuebersicht["richtig"] / variantenuebersicht["felder"]
-    variantenuebersicht["quote_prozent"] = trefferanteil * 100
+    # 5. Trefferquote berechnen
+    trefferanteil = rangliste["richtig"] / rangliste["felder"]
+    rangliste["quote_prozent"] = trefferanteil * 100
 
     # 6. Mittlere Dauer bestimmen
     # Jede Dauer steht achtmal in der Tabelle, einmal je Feld. Alle Messungen
     # zählen dadurch gleich oft. Der Median bleibt derselbe wie bei einer Zeile je Messung.
     # median nimmt die Mitte der sortierten Zeiten und lässt fehlende Zeiten aus.
-    variantenuebersicht["sekunden_median"] = je_variante["sekunden"].median()
+    rangliste["sekunden_median"] = je_variante["sekunden"].median()
 
-    # 7. Nur bei gleicher Vergleichsgrundlage eine Rangfolge bilden
-    if not vollstaendig:
-        return variantenuebersicht.round(decimals=2)
-
-    # Bei Gleichstand entscheidet jeweils die nächste Spalte.
-    reihenfolge = ["richtig", "befuellt_richtig", "messungen_komplett", "exakt"]
-    nach_erfolg = variantenuebersicht.sort_values(reihenfolge, ascending=False)
+    # 7. Die beste Quote zuerst. Bei Gleichstand entscheidet jeweils die nächste Spalte.
+    reihenfolge = ["quote_prozent", "befuellt_richtig", "messungen_komplett", "exakt"]
+    nach_erfolg = rangliste.sort_values(reihenfolge, ascending=False)
     return nach_erfolg.round(decimals=2)

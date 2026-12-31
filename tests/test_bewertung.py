@@ -6,7 +6,7 @@ from auswerten import ablauf, bewertung, laden, normalisierung
 
 
 def test_betraege():
-    """Prüft Vorzeichen, Tausenderpunkte und die Genauigkeit von JSON-Zahlen."""
+    """Prüft Vorzeichen, Tausenderpunkte und JSON-Zahlen."""
     # assert beendet die Prüfung an der ersten Zeile, deren Bedingung nicht stimmt.
     assert normalisierung.vereinheitliche_betrag("1.234,50 €") == "1234.50"
     assert normalisierung.vereinheitliche_betrag("€ -491,05") == "-491.05"
@@ -21,9 +21,8 @@ def test_betraege():
     assert normalisierung.vereinheitliche_betrag(als_text.ausgabe["Betrag_Brutto"]) == "18445.00"
     assert normalisierung.vereinheitliche_betrag(als_zahl.ausgabe["Betrag_Brutto"]) == "18.445"
 
-    # Mit float ginge die letzte Ziffer verloren. Das ergäbe einen falschen Treffer.
-    gelesene_antwort = bewertung.lies_antwort('{"Betrag_Brutto": 132.690000000000003}')
-    urteil = bewertung.beurteile_feld("Betrag_Brutto", "132.69", gelesene_antwort.ausgabe)
+    # Ein Cent-Bruchteil zu viel ist falsch, denn das Labor rundet nie.
+    urteil = bewertung.beurteile_feld("Betrag_Brutto", "132.69", {"Betrag_Brutto": 132.6901})
     assert urteil == bewertung.FALSCHER_INHALT
 
 

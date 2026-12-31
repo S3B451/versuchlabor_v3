@@ -5,7 +5,7 @@ import pandas
 import seaborn
 
 
-def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
+def schreibe_excel(pfad, rangliste, tabelle, zeittabelle, zeituebersicht):
     """Schreibt die Qualitätsauswertung und die Messzeiten in eine Arbeitsmappe."""
     # 1. Falsche Felder für das Fehlerblatt auswählen
     ist_richtig = tabelle["richtig"]
@@ -15,30 +15,26 @@ def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
     falsche_felder = tabelle[ist_falsch]
 
     # 2. Die Tabellen in eine Arbeitsmappe schreiben
-    if vollstaendig:
-        blattname = "Rangliste"
-    else:
-        blattname = "Zwischenstand"
     # Eine Rechnungsnummer wie "=1+1" soll als Modelltext in der Zelle stehen.
     # engine_kwargs reicht diese Einstellung an XlsxWriter weiter.
     optionen = {"options": {"strings_to_formulas": False, "strings_to_urls": False}}
     # with speichert und schließt die Datei am Ende des Blocks.
     with pandas.ExcelWriter(pfad, engine="xlsxwriter", engine_kwargs=optionen) as excel:
         # index=False lässt die Zeilennummern weg. autofilter=True setzt Filterpfeile.
-        rangliste.to_excel(excel_writer=excel, sheet_name=blattname, autofilter=True)
+        rangliste.to_excel(excel_writer=excel, sheet_name="Rangliste", autofilter=True)
         falsche_felder.to_excel(
             excel_writer=excel, sheet_name="Fehler", index=False, autofilter=True
         )
         tabelle.to_excel(excel_writer=excel, sheet_name="Alle Werte", index=False, autofilter=True)
         # freeze_panes hält die Kopfzeile und die ersten drei Spalten beim Scrollen fest.
-        zeitbericht.messzeiten.to_excel(
+        zeittabelle.to_excel(
             excel_writer=excel,
             sheet_name="Messzeiten",
             index=False,
             autofilter=True,
             freeze_panes=(1, 3),
         )
-        zeitbericht.uebersicht.to_excel(
+        zeituebersicht.to_excel(
             excel_writer=excel,
             sheet_name="Zeitübersicht",
             index=False,
@@ -52,19 +48,13 @@ def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
             blatt.autofit()
 
 
-def zeichne_rangliste(pfad, rangliste, vollstaendig):
+def zeichne_rangliste(pfad, rangliste):
     """Zeichnet einen Balken je Variante."""
-    # 1. Bei Teilläufen auch den Umfang jeder Variante zeigen
-    if vollstaendig:
-        titel = "Richtige Felder je Variante"
-        beschriftungen = rangliste.index
-    else:
-        titel = "Zwischenstand in Planreihenfolge"
-        beschriftungen = []
-        # itertuples liefert eine Zeile je Variante. Index enthält den Variantennamen.
-        for zeile in rangliste.itertuples():
-            umfang = f"{zeile.gemessen} von {zeile.geplant} Messungen"
-            beschriftungen.append(f"{zeile.Index} ({umfang})")
+    # 1. Hinter jeder Variante den Umfang nennen, zum Beispiel "G (60 von 60)"
+    beschriftungen = []
+    # itertuples liefert eine Zeile je Variante. Index enthält den Variantennamen.
+    for zeile in rangliste.itertuples():
+        beschriftungen.append(f"{zeile.Index} ({zeile.gemessen} von {zeile.geplant})")
 
     # 2. Die Trefferquote als Prozentwert zeigen
     # Die Höhe wächst mit der Anzahl der Varianten. Beide Angaben sind Zoll.
@@ -81,6 +71,7 @@ def zeichne_rangliste(pfad, rangliste, vollstaendig):
     balken = diagramm.containers[0]
     # bar_label schreibt den Wert neben jeden Balken. %.1f bedeutet eine Nachkommastelle.
     diagramm.bar_label(balken, fmt="%.1f %%", padding=4)
+    titel = "Richtige Felder je Variante (gemessene von geplanten Messungen)"
     # Die Achse reicht bis 110, damit neben einem vollen Balken Platz für den Wert ist.
     diagramm.set(title=titel, xlabel="Prozent", ylabel="", xlim=(0, 110))
     # despine entfernt den Rahmen oben und rechts.

@@ -1,6 +1,8 @@
-"""Prüft, ob Zeiten und Speicherwerte richtig geladen und ausgewertet werden."""
+"""Prüft, ob Leistungswerte richtig geladen und ausgewertet werden."""
 
 from dataclasses import replace
+
+import pandas
 
 import dateien
 import versuchsplan
@@ -49,10 +51,9 @@ def test_messzeiten():
         messzeiten.append(messzeit)
 
     # 3. Die Übersicht nennt alle fünf Aufrufe. Die Zeiten stammen nur vom ungestörten.
-    zeitbericht = zeiten.erstelle_zeitbericht(messzeiten)
-    assert len(zeitbericht.messzeiten) == 5
+    uebersicht = zeiten.erstelle_uebersicht(pandas.DataFrame(messzeiten))
     # set_index erlaubt die Auswahl einer Zeile über ihre Seitenklasse.
-    je_klasse = zeitbericht.uebersicht.set_index("seitenklasse")
+    je_klasse = uebersicht.set_index("seitenklasse")
     gesamt = je_klasse.loc["Gesamt"]
     assert gesamt["anzahl"] == 5
     assert gesamt["regulaer"] == 1

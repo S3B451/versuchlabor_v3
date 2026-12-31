@@ -35,8 +35,8 @@ def erstelle_anfragen(plan):
     anfragen = {}
     for modell in plan.modelle:
         for variante in plan.varianten:
-            # Modell und Variante bilden zusammen den Schlüssel, zum Beispiel ("qwen3.5", "G").
-            anfragen[(modell, variante)] = erstelle_anfrage(modell, variante)
+            # Modell und Variante bilden zusammen den Schlüssel, zum Beispiel "qwen3.5/G".
+            anfragen[f"{modell}/{variante}"] = erstelle_anfrage(modell, variante)
     return anfragen
 
 

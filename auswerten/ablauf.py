@@ -1,7 +1,6 @@
 """Wertet die Messungen aus: laden, vergleichen, zählen, berichten."""
 
 from dataclasses import dataclass
-from decimal import Decimal
 
 import pandas
 
@@ -37,22 +36,14 @@ def werte_messungen_aus(plan, ordner):
         messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort)
         messzeiten.append(messzeit)
 
-    # 3. Treffer zählen und nur vollständige Läufe nach Leistung sortieren
+    # 3. Treffer zählen und Zeiten zusammenfassen
     geplant_je_variante = len(plan.modelle) * len(belege)
     geplante_messungen = geplant_je_variante * len(plan.varianten)
-    fehlende_messungen = geplante_messungen - len(messungen)
-    lauf_vollstaendig = fehlende_messungen == 0
-    if fehlende_messungen > 0:
-        print(
-            f"Im Lauf {plan.name} fehlen {fehlende_messungen} von {geplante_messungen} Messungen."
-        )
-        print("Der Zwischenstand zeigt die Varianten in der Reihenfolge des Plans.")
     # DataFrame ist eine Tabelle. Jeder Vergleich wird eine Zeile.
     tabelle = pandas.DataFrame(vergleiche)
-    rangliste = zaehlung.erstelle_rangliste(
-        plan=plan, tabelle=tabelle, vollstaendig=lauf_vollstaendig, geplant=geplant_je_variante
-    )
-    zeitbericht = zeiten.erstelle_zeitbericht(messzeiten)
+    rangliste = zaehlung.erstelle_rangliste(tabelle, geplant_je_variante)
+    zeittabelle = pandas.DataFrame(messzeiten)
+    zeituebersicht = zeiten.erstelle_uebersicht(zeittabelle)
 
     # 4. Ergebnisse speichern
     # mkdir legt den Ordner an, falls es ihn noch nicht gibt.
@@ -61,15 +52,11 @@ def werte_messungen_aus(plan, ordner):
         pfad=ordner / "auswertung.xlsx",
         rangliste=rangliste,
         tabelle=tabelle,
-        vollstaendig=lauf_vollstaendig,
-        zeitbericht=zeitbericht,
+        zeittabelle=zeittabelle,
+        zeituebersicht=zeituebersicht,
     )
-    bericht.zeichne_rangliste(ordner / "rangliste.png", rangliste, lauf_vollstaendig)
-    # Eine Variante ohne Messungen hat noch keine Feldwerte für ein Diagramm.
+    bericht.zeichne_rangliste(ordner / "rangliste.png", rangliste)
     for variante in rangliste.index:
-        # at liest einen einzelnen Tabellenwert über Zeilen- und Spaltennamen.
-        if rangliste.at[variante, "gemessen"] == 0:
-            continue
         bericht.zeichne_felder(
             pfad=ordner / f"felder_{variante}.png",
             tabelle=tabelle,
@@ -79,8 +66,10 @@ def werte_messungen_aus(plan, ordner):
 
     # 5. Ergebnis melden
     print(f"Ausgewertete Messungen: {len(messungen)} von {geplante_messungen}.")
+    if len(messungen) < geplante_messungen:
+        print("Die Rangliste ist vorläufig, denn es fehlen noch Messungen.")
     # to_string zeigt alle Spalten. print allein würde breite Tabellen kürzen.
-    # na_rep zeigt einen Strich, wenn die Quote oder die Dauer noch unbekannt ist.
+    # na_rep zeigt einen Strich, wenn die Dauer unbekannt ist.
     ausgabetext = rangliste.to_string(na_rep="–")
     print(ausgabetext)
     melde_messfehler(messungen)
@@ -129,20 +118,13 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
         if ursache is None and feld not in ausgabe:
             ursache = "Schlüssel fehlt"
 
-        # Excel rundet lange Dezimalzahlen. Als Text bleiben alle Ziffern sichtbar.
-        # Für das Urteil und den exakten Vergleich gilt der ursprüngliche Zahlenwert.
-        if isinstance(ist, Decimal):
-            ist_im_bericht = str(ist)
-        else:
-            ist_im_bericht = ist
-
         vergleich = Feldvergleich(
             modell=messung.modell,
             beleg=messung.beleg,
             variante=messung.variante,
             feld=feld,
             soll=soll,
-            ist=ist_im_bericht,
+            ist=ist,
             urteil=urteil,
             ursache=ursache,
             richtig=richtig,

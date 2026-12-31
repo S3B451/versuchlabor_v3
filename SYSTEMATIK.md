@@ -18,8 +18,8 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [belegauswahl.py](belegauswahl.py) | Legt die Belege eines Laufs fest, prüft Plan und Eingabedateien und speichert die Auswahl | `pymupdf` |
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
 | [messwerte.py](messwerte.py) | Beschreibt, was `messen` über einen Aufruf speichert und `auswerten` wieder liest | |
-| **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | |
-| [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit und Ollama-Version und stoppt einen Neustart unter anderen Bedingungen | |
+| **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | `ollama` |
+| [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit, Ollama-Version und Anfragen und stoppt einen Neustart unter anderen Bedingungen | |
 | [messen/pdf_bilder.py](messen/pdf_bilder.py) | Wandelt einen Beleg in Bilder um | `pymupdf` |
 | [messen/anfragebau.py](messen/anfragebau.py) | Baut die Nachrichten nach `nachrichtenformat` aus dem [Modellkatalog](katalog/modelle.json) und setzt das Ausgabeformat nach `format` | |
 | [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Schickt Anfragen und liest Zeiten, Tokens und die Version von Ollama | `ollama`, `httpx` |
@@ -27,8 +27,8 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | **[auswerten/ablauf.py](auswerten/ablauf.py)** | **Schritt 2**: vergleicht die Messungen mit den Referenzwerten | `pandas` |
 | [auswerten/laden.py](auswerten/laden.py) | Lädt Messungen und Referenzwerte | |
 | [auswerten/normalisierung.py](auswerten/normalisierung.py) | Gleicht Schreibweisen an | `datetime`, `decimal`, `re`, `unicodedata` |
-| [auswerten/bewertung.py](auswerten/bewertung.py) | Liest die Modellantwort und beurteilt jedes Feld | `json`, `decimal` |
-| [auswerten/zaehlung.py](auswerten/zaehlung.py) | Zählt Treffer und sortiert vollständige Läufe | `pandas` |
+| [auswerten/bewertung.py](auswerten/bewertung.py) | Liest die Modellantwort und beurteilt jedes Feld | `json` |
+| [auswerten/zaehlung.py](auswerten/zaehlung.py) | Zählt Treffer und sortiert die Varianten nach der Trefferquote | `pandas` |
 | [auswerten/zeiten.py](auswerten/zeiten.py) | Erstellt Messzeiten und Zeitübersicht | `pandas` |
 | [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Excel-Datei und Diagramme | `pandas`, `seaborn`, `matplotlib`, `xlsxwriter` |
 | [tests/test_bewertung.py](tests/test_bewertung.py) | Prüft Beträge, Schreibweisen, Feldurteile und exakte Treffer | |
@@ -75,7 +75,7 @@ Die Felder stehen in der Dataclass `Leistung` in `messwerte.py`. `messen` trägt
 |---|---|
 | `seiten` | Anzahl der PDF-Seiten |
 | `pdf_sekunden` | Dauer der Umwandlung aller Seiten in Bilder |
-| `bis_antwort_sekunden` | Vom Öffnen der PDF bis zur Antwort oder zum Abbruch, einschließlich Verbindungsversuchen und Wartezeiten. Prompt und Schema sind dann schon geladen. Die spätere JSON-Prüfung ist ausgeschlossen. |
+| `bis_antwort_sekunden` | Vom Öffnen der PDF bis zur Antwort oder zum Abbruch, einschließlich Verbindungsversuchen und Wartezeiten. Prompt, Schema und die Verbindung zu Ollama stehen dann schon bereit. Die spätere JSON-Prüfung ist ausgeschlossen. |
 | `verbindungsversuche` | Anzahl der Aufrufversuche einschließlich des ersten |
 | `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration` | Unveränderte Ollama-Zeiten in Nanosekunden für Gesamtdauer, Laden, Eingabe und Ausgabe |
 | `prompt_eval_count`, `eval_count` | Eingabe- und Ausgabetokens |
@@ -94,4 +94,4 @@ Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.
 
 `laeufe/<Plan>/umgebung.json` enthält Auflösung, Zeitlimit, Ollama-Serverversion und unter `anfragen` für jedes Modell und jede Variante die Anfrage ohne Bilder. Die Datei entsteht beim ersten Start, bevor das erste Modell geladen wird. Dafür muss Ollama laufen. Grafikkarte und Treiber stehen von Hand eingetragen in [katalog/messrechner.json](katalog/messrechner.json).
 
-Beim Neustart vergleicht das Labor Auflösung, Zeitlimit und Anfragen mit dem Plan und dem Katalog. Jede Änderung stoppt den Lauf, auch ein zusätzliches Modell oder eine andere Reihenfolge der Varianten. Ob ein Modell neu geladen wurde, prüft es nicht.
+Beim Neustart vergleicht das Labor Auflösung, Zeitlimit und Anfragen mit dem Plan und dem Katalog. Weicht etwas ab, stoppt der Lauf. Neue Modelle und Varianten sind erlaubt und werden unter `anfragen` nachgetragen. Die Ollama-Version bleibt die vom ersten Start. Ob Ollama oder ein Modell inzwischen aktualisiert wurde, prüft das Labor nicht.

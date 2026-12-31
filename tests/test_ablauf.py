@@ -11,9 +11,8 @@ from messen import anfragebau, laufumgebung, ollama_aufruf
 from tests import testhilfen
 
 
-# pytest erkennt tmp_path, monkeypatch und capsys am Namen und übergibt sie selbst.
+# pytest erkennt tmp_path und monkeypatch am Namen und übergibt sie selbst.
 # tmp_path ist ein leerer Testordner. monkeypatch ersetzt Werte bis zum Ende des Tests.
-# capsys sammelt alles, was print ausgibt.
 def test_versuchsbedingungen(tmp_path, monkeypatch):
     """Prüft, dass ein Lauf nur unter unveränderten Bedingungen weitergeht."""
     # 1. Den ersten Start nachstellen
@@ -25,7 +24,8 @@ def test_versuchsbedingungen(tmp_path, monkeypatch):
     anfragen = anfragebau.erstelle_anfragen(plan)
     laufumgebung.speichere_umgebung(plan, anfragen)
 
-    # 2. Unverändert darf der Lauf weitergehen. Ein Abbruch ließe den Test scheitern.
+    # 2. Mit einer neuen Variante darf der Lauf weitergehen. Ein Abbruch ließe den Test scheitern.
+    anfragen = anfragebau.erstelle_anfragen(replace(plan, varianten=["G", "I"]))
     laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
 
     # 3. Andere Bedingungen stoppen den Lauf.
@@ -35,11 +35,13 @@ def test_versuchsbedingungen(tmp_path, monkeypatch):
         laufumgebung.pruefe_versuchsbedingungen(replace(plan, aufloesung_dpi=300), anfragen)
     with pytest.raises(SystemExit, match="Zeitlimit"):
         laufumgebung.pruefe_versuchsbedingungen(replace(plan, zeitlimit_sekunden=60), anfragen)
-    anfragen[("qwen3.5", "G")]["messages"][0]["content"] = "Geänderter Systemtext"
-    with pytest.raises(SystemExit, match="Prompt"):
+    # Auch die nachgetragene Variante I ist jetzt festgelegt.
+    anfragen["qwen3.5/I"]["messages"][0]["content"] = "Geänderter Systemtext"
+    with pytest.raises(SystemExit, match="Prompt, Schema oder Modelleinstellungen von qwen3.5/I"):
         laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
 
 
+# capsys sammelt alles, was print ausgibt.
 def test_auswertung(tmp_path, monkeypatch, capsys):
     """Wertet einen kleinen Lauf aus, vom Laden bis zu Excel und Diagrammen."""
     # 1. Eine leere Modellausgabe und ein technischer Fehler. Die Messung von F fehlt noch.
