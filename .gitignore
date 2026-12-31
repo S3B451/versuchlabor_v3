@@ -8,6 +8,9 @@ __pycache__/
 # Messungen. Sie liegen nur auf diesem Rechner.
 /laeufe/
 
+# Batches mit PDFs und Referenzwerten. Dort können echte Rechnungen liegen.
+/eingaben/
+
 # Berichte und das Archiv. Ohne ergebnisse/archiv/feldwerte.csv läuft pruefe_archiv.py nicht.
 /ergebnisse/
 
@@ -16,3 +19,6 @@ __pycache__/
 /CLAUDE.md
 /human_onboarding.md
 plan_erweiterung.md
+
+# Einstellungen für Ruff. Das Labor läuft auch ohne.
+/ruff.toml

@@ -1,5 +1,0 @@
-line-length = 99
-
-[lint]
-# E7 und F: Regeln aus PEP 8. A: keine Namen, die Python schon belegt.
-extend-select = ["E7", "F", "A"]
