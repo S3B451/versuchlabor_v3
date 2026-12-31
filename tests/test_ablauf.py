@@ -7,7 +7,7 @@ import pytest
 import dateien
 import versuchsplan
 from auswerten import ablauf
-from messen import anfragebau, laufumgebung, ollama_aufruf
+from messen import anfragebau, laufumgebung
 from tests import testhilfen
 
 
@@ -59,26 +59,6 @@ def vergleiche_bedingungen(plan):
     """Vergleicht den Plan mit dem begonnenen Lauf, wie es messe_modelle beim Start tut."""
     anfragen = anfragebau.erstelle_anfragen(plan)
     laufumgebung.pruefe_versuchsbedingungen(plan, ["SYN-01"], anfragen)
-
-
-def test_modellwechsel(tmp_path, monkeypatch):
-    """Prüft, dass ein bei Ollama aktualisiertes Modell den Lauf stoppt."""
-    monkeypatch.setattr(dateien, "LAEUFE", tmp_path)
-    plan = versuchsplan.funktionstest
-    modellangaben = {"digest": "alt", "size": 1, "size_vram": 1}
-    umgebung = {"modelle": {"qwen3.5": modellangaben}}
-    dateien.speichere_json(dateien.bestimme_umgebungsdatei(plan), umgebung)
-
-    # Statt Ollama zu fragen, liefert die ersetzte Funktion unsere Modellangaben.
-    # lambda ist eine Funktion in einer Zeile. Der Modellname wird hier nicht gebraucht.
-    monkeypatch.setattr(ollama_aufruf, "lies_modellangaben", lambda ollama_name: modellangaben)
-    laufumgebung.speichere_umgebung(plan, "qwen3.5")
-
-    # Nach einem Update ist der Digest ein anderer.
-    modellangaben["digest"] = "neu"
-    # match sucht den Text in der Fehlermeldung.
-    with pytest.raises(SystemExit, match="aktualisiert"):
-        laufumgebung.speichere_umgebung(plan, "qwen3.5")
 
 
 def test_auswertung(tmp_path, monkeypatch, capsys):

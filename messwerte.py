@@ -27,4 +27,3 @@ class Leistung:
     eval_duration: int | None = None
     prompt_eval_count: int | None = None
     eval_count: int | None = None
-    prompt_eval_cached_count: int | None = None

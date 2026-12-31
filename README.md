@@ -41,7 +41,7 @@ In `versuchsplan.py` einen vorhandenen Plan kopieren, umbenennen und anpassen. D
 
 - `"G"` nimmt Prompt und Schema aus `katalog/varianten/G`.
 - `"F_mit_B"` nimmt den Prompt aus F und das Schema aus B.
-- Wer Prompt, Schema, Auflösung, Zeitlimit oder eine Modelleinstellung ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Auch ein bei Ollama aktualisiertes Modell stoppt den Lauf. Ein Update von Ollama selbst oder des Grafiktreibers bemerkt das Labor nicht.
+- Wer Prompt, Schema, Auflösung, Zeitlimit oder eine Modelleinstellung ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Neu geladene Modelle und Updates von Ollama oder dem Grafiktreiber bemerkt es nicht. Führe deshalb während eines Laufs kein `ollama pull` aus.
 - Jedes Modell und jede Variante steht im Plan nur einmal. Für Wiederholungen bekommt jeder Durchgang einen eigenen Plannamen.
 
 ## Belege auswählen
@@ -76,11 +76,11 @@ Es geht für jedes Modell eine Variante nach der anderen durch. Vor der ersten o
 
 Der Aufwärmaufruf zählt für die Auswertung nicht mit. Schlägt er fehl, vermerkt das Labor die Ursache bei der ersten anschließenden Messung. Beim Fortsetzen wärmt es nur Modelle mit offenen Messungen erneut auf.
 
-In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen der PDF bis zur Antwort dauerte. Die JSON-Prüfung folgt erst in der Auswertung. `umgebung.json` im Laufordner enthält die verwendete Auflösung, die Ollama-Version sowie Angaben zur Grafikkarte und zu den geladenen Modellen. Die [Systematik](SYSTEMATIK.md) erklärt die einzelnen Werte.
+In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen der PDF bis zur Antwort dauerte. Die JSON-Prüfung folgt erst in der Auswertung. `umgebung.json` im Laufordner enthält die Auflösung, die Ollama-Version und das Zeitlimit. Grafikkarte und Treiber stehen in [katalog/messrechner.json](katalog/messrechner.json). Das Labor liest diese Datei nicht. Trage dort nach einem Treiberupdate den neuen Stand ein, `nvidia-smi` zeigt beides an. Ob ein Modell ganz auf die Grafikkarte passt, zeigt `ollama ps`, solange es geladen ist. Die [Systematik](SYSTEMATIK.md) erklärt die einzelnen Werte.
 
 ### Zeiten in Excel lesen
 
-- **Messzeiten** zeigt jeden gespeicherten Modellaufruf einmal. Filtere nach `regulaer`, um die Aufrufe für die Zeitkennzahlen zu sehen. Die Spalte `cache` unterscheidet `mit`, `ohne` und `unbekannt`.
+- **Messzeiten** zeigt jeden gespeicherten Modellaufruf einmal. Filtere nach `regulaer`, um die Aufrufe für die Zeitkennzahlen zu sehen. Ollama kann Teile der vorigen Anfrage wiederverwenden und dadurch schneller antworten. Das Labor erfasst nicht, bei welchen Aufrufen das der Fall war.
 - **Zeitübersicht** fasst die Aufrufe je Modell und Variante zusammen. Wähle in `seitenklasse` entweder `Gesamt` oder die gewünschte Seitenzahl. Spalten mit `bis_antwort` messen vom Öffnen der PDF bis zur Antwort, Spalten mit `inferenz` nur die Rechenzeit von Ollama ohne Laden. Die Spalte `sekunden_median` in der Rangliste enthält dagegen die Gesamtdauer laut Ollama und berücksichtigt alle Aufrufe mit einer Dauer.
 
 Ein technischer Fehler, ein Abbruch am Tokenlimit oder unbrauchbares JSON zählt als Fehlschlag. Fehlschläge, fehlende Pflichtschlüssel, Wartezeiten nach Verbindungsfehlern und fehlgeschlagenes Aufwärmen schließen den Aufruf aus den Zeitkennzahlen aus. Eine Antwort mit allen Schlüsseln kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.

@@ -28,7 +28,6 @@ def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
         eval_duration=300_000_000,
         prompt_eval_count=150,
         eval_count=50,
-        prompt_eval_cached_count=0,
     )
     return laden.GespeicherteMessung(
         modell="testmodell",

@@ -33,8 +33,6 @@ class Messzeit:
     ausgabe_sekunden: float | None
     eingabetoken: int | None
     ausgabetoken: int | None
-    cache_token: int | None
-    cache: str
     kontextfenster: int | None
     kontext_prozent: float | None
     beginn: str
@@ -93,8 +91,6 @@ def erstelle_messzeit(messung, gelesene_antwort, speicherbelegung):
         ausgabe_sekunden=berechne_sekunden(leistung.eval_duration),
         eingabetoken=leistung.prompt_eval_count,
         ausgabetoken=leistung.eval_count,
-        cache_token=leistung.prompt_eval_cached_count,
-        cache=bestimme_cache_status(leistung.prompt_eval_cached_count),
         kontextfenster=messung.kontextfenster,
         kontext_prozent=berechne_kontext_prozent(leistung, messung.kontextfenster),
         beginn=leistung.beginn,
@@ -124,18 +120,8 @@ def berechne_kontext_prozent(leistung, kontextfenster) -> float | None:
         return None
     if kontextfenster is None or kontextfenster == 0:
         return None
-    # Wiederverwendete Tokens sind in prompt_eval_count bereits enthalten.
     belegte_tokens = leistung.prompt_eval_count + leistung.eval_count
     return 100 * belegte_tokens / kontextfenster
-
-
-def bestimme_cache_status(cache_token):
-    """Unterscheidet, ob Ollama Tokens wiederverwendet hat oder ob die Angabe fehlt."""
-    if cache_token is None:
-        return "unbekannt"
-    if cache_token == 0:
-        return "ohne"
-    return "mit"
 
 
 def bestimme_seitenklasse(seiten):
@@ -175,9 +161,6 @@ def erstelle_uebersicht(tabelle):
     gruppen["aufwaermen_fehlgeschlagen"] = gruppen["aufwaermfehler"].notna()
     gruppen["ohne_grundlast"] = gruppen["gpu_grundlast_mib"].isna()
     gruppen["ohne_spitze"] = gruppen["gpu_spitze_mib"].isna()
-    gruppen["mit_cache"] = gruppen["cache"] == "mit"
-    gruppen["ohne_cache"] = gruppen["cache"] == "ohne"
-    gruppen["cache_unbekannt"] = gruppen["cache"] == "unbekannt"
 
     # 4. Je Modell, Variante und Seitenklasse zusammenfassen
     # agg berechnet mehrere Kennzahlen auf einmal. Links steht der neue Name, rechts die Spalte
@@ -197,7 +180,4 @@ def erstelle_uebersicht(tabelle):
         schluessel_fehlen=("schluessel_fehlen", "sum"),
         mit_wartezeit=("wartezeit", "sum"),
         aufwaermen_fehlgeschlagen=("aufwaermen_fehlgeschlagen", "sum"),
-        mit_cache=("mit_cache", "sum"),
-        ohne_cache=("ohne_cache", "sum"),
-        cache_unbekannt=("cache_unbekannt", "sum"),
     )

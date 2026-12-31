@@ -36,14 +36,7 @@ def befrage_modell(plan, anfrage, bilder):
     nachrichten[-1]["images"] = bilder
 
     # 2. Verbindung vorbereiten
-    # Das Paket ollama 0.6.5 verwirft den Cache-Zähler. Deshalb sammeln wir die Rohantworten.
-    # Wir übergeben append ohne Klammern. So kommt jede Antwort des Servers in die Liste.
-    rohantworten = []
-    verbindung = ollama.Client(
-        host=ADRESSE,
-        timeout=plan.zeitlimit_sekunden,
-        event_hooks={"response": [rohantworten.append]},
-    )
+    verbindung = ollama.Client(host=ADRESSE, timeout=plan.zeitlimit_sekunden)
 
     # 3. Anfrage senden, bis eine Antwort oder ein Fehler vorliegt
     leistung = messwerte.Leistung()
@@ -98,9 +91,6 @@ def befrage_modell(plan, anfrage, bilder):
     leistung.eval_duration = ollama_antwort.eval_duration
     leistung.prompt_eval_count = ollama_antwort.prompt_eval_count
     leistung.eval_count = ollama_antwort.eval_count
-    # Die letzte Rohantwort gehört zu ollama_antwort. Ohne Cache-Zähler liefert get None.
-    rohdaten = rohantworten[-1].json()
-    leistung.prompt_eval_cached_count = rohdaten.get("prompt_eval_cached_count")
 
     # Die Rangliste nutzt weiterhin die gerundete Gesamtdauer in Sekunden.
     sekunden_gerundet = None
@@ -117,33 +107,7 @@ def befrage_modell(plan, anfrage, bilder):
     )
 
 
-def lies_ollama_version() -> str | None:
+def lies_ollama_version():
     """Fragt die Version des lokalen Servers ab."""
-    try:
-        antwort = httpx.get(f"{ADRESSE}/api/version")
-        # raise_for_status löst einen Fehler aus, wenn der Server die Anfrage ablehnt.
-        antwort.raise_for_status()
-    except httpx.HTTPError as fehler:
-        print(f"Ollama-Version unbekannt. Die Messung läuft weiter. {fehler}")
-        return None
+    antwort = httpx.get(f"{ADRESSE}/api/version")
     return antwort.json()["version"]
-
-
-def lies_modellangaben(ollama_name) -> dict | None:
-    """Liest Digest und Speichergrößen des geladenen Modells aus der Prozessliste."""
-    with closing(ollama.Client(host=ADRESSE, timeout=5)) as verbindung:
-        try:
-            prozesse = verbindung.ps()
-        except (ConnectionError, httpx.HTTPError, ollama.ResponseError, ValueError) as fehler:
-            print(
-                f"{ollama_name} – Prozessliste nicht verfügbar. Die Messung läuft weiter. {fehler}"
-            )
-            return None
-
-    for geladen in prozesse.models:
-        if ollama_name in (geladen.model, geladen.name):
-            # model_dump übernimmt nur die genannten Felder aus der Ollama-Antwort.
-            return geladen.model_dump(include={"digest", "size", "size_vram"})
-
-    print(f"{ollama_name} fehlt in der Prozessliste. Die Modellangaben bleiben unbekannt.")
-    return None

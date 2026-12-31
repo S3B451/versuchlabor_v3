@@ -85,7 +85,6 @@ def lies_leistung(angaben):
         eval_duration=angaben["eval_duration"],
         prompt_eval_count=angaben["prompt_eval_count"],
         eval_count=angaben["eval_count"],
-        prompt_eval_cached_count=angaben["prompt_eval_cached_count"],
     )
 
 

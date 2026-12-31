@@ -31,15 +31,12 @@ def test_messzeiten():
     assert ungestoert.seitenklasse == "2–3"
     assert ungestoert.inferenz_sekunden == 1
     assert ungestoert.kontext_prozent == 20
-    assert ungestoert.cache == "ohne"
 
     # 2. Jede dieser sechs Störungen schließt einen Aufruf aus.
     timeout = testhilfen.erstelle_testmessung(None)
     timeout.fehler = "Timeout"
-    timeout.leistung.prompt_eval_cached_count = None
     tokenlimit = testhilfen.erstelle_testmessung(testhilfen.VOLLSTAENDIGE_ANTWORT)
     tokenlimit.stoppgrund = "length"
-    tokenlimit.leistung.prompt_eval_cached_count = 5
     ungueltiges_json = testhilfen.erstelle_testmessung("[")
     fehlende_schluessel = testhilfen.erstelle_testmessung("{}")
     mit_wartezeit = testhilfen.erstelle_testmessung(testhilfen.VOLLSTAENDIGE_ANTWORT)
@@ -75,8 +72,6 @@ def test_messzeiten():
     assert gesamt["mit_wartezeit"] == 1
     assert gesamt["aufwaermen_fehlgeschlagen"] == 1
     assert gesamt["bis_antwort_median_sekunden"] == 2
-    assert gesamt["mit_cache"] == 1
-    assert gesamt["cache_unbekannt"] == 1
     assert gesamt["ohne_spitze"] == 7
 
 

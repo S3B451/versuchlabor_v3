@@ -20,10 +20,11 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
 | [messwerte.py](messwerte.py) | Beschreibt, was `messen` über einen Aufruf speichert und `auswerten` wieder liest | |
 | **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | |
-| [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit, Ollama-Version, Grafikkarte und Modellangaben und stoppt einen Neustart unter anderen Bedingungen | `nvidia-smi` |
+| [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit und Ollama-Version und stoppt einen Neustart unter anderen Bedingungen | |
 | [messen/pdf_bilder.py](messen/pdf_bilder.py) | Wandelt einen Beleg in Bilder um | `pymupdf` |
 | [messen/anfragebau.py](messen/anfragebau.py) | Baut die Nachrichten nach `nachrichtenformat` aus dem [Modellkatalog](katalog/modelle.json) und setzt das Ausgabeformat nach `format` | |
-| [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Schickt Anfragen und liest Zeiten, Tokens und Modellangaben von Ollama | `ollama`, `httpx` |
+| [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Schickt Anfragen und liest Zeiten, Tokens und die Version von Ollama | `ollama`, `httpx` |
+| [katalog/messrechner.json](katalog/messrechner.json) | Hält Grafikkarte und Treiber des Messrechners fest. Reine Dokumentation, kein Code liest sie. | |
 | **[auswerten/ablauf.py](auswerten/ablauf.py)** | **Schritt 2**: vergleicht die Messungen mit den Referenzwerten | `pandas` |
 | [auswerten/laden.py](auswerten/laden.py) | Lädt Messungen und Referenzwerte | |
 | [auswerten/normalisierung.py](auswerten/normalisierung.py) | Gleicht Schreibweisen an | `datetime`, `decimal`, `re`, `unicodedata` |
@@ -82,7 +83,7 @@ Die Felder stehen in der Dataclass `Leistung` in `messwerte.py`. `messen` trägt
 | `verbindungsversuche` | Anzahl der Aufrufversuche einschließlich des ersten |
 | `aufwaermfehler` | Fehler beim Aufwärmen, nur bei der unmittelbar folgenden Messung. Sonst `null`. |
 | `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration` | Unveränderte Ollama-Zeiten in Nanosekunden für Gesamtdauer, Laden, Eingabe und Ausgabe |
-| `prompt_eval_count`, `eval_count`, `prompt_eval_cached_count` | Eingabe-, Ausgabe- und wiederverwendete Tokens. Beim Cache bedeutet `0` keine Wiederverwendung und `null` unbekannt. |
+| `prompt_eval_count`, `eval_count` | Eingabe- und Ausgabetokens |
 
 Die eigenen Dauern stammen aus einer monotonen Uhr. Nur das bisherige Feld `sekunden` bleibt auf eine Nachkommastelle gerundet. Bei technischen Fehlern bleiben die selbst gemessenen Zeiten erhalten. Fehlende API-Werte stehen auf `null`.
 
@@ -91,14 +92,14 @@ Die eigenen Dauern stammen aus einer monotonen Uhr. Nur das bisherige Feld `seku
 Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf erscheint einmal in `Messzeiten`.
 
 - `inferenz_sekunden` ergibt sich aus `(total_duration - load_duration) / 1_000_000_000`. Fehlt eine Angabe, bleibt die Inferenzzeit leer.
-- `kontext_prozent` ist der Anteil der Eingabe- und Ausgabetokens am angeforderten Kontextfenster `anfrage.options.num_ctx`. Bereits wiederverwendete Tokens zählen zur Eingabe.
-- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Nur reguläre Aufrufe mit dem jeweiligen Zeitwert zählen für Median und Mittelwert. Cache-Zähler, GPU-Spitzen und Lücken beziehen sich auf alle Aufrufe. Die Gründe für einen Ausschluss können sich überschneiden.
+- `kontext_prozent` ist der Anteil der Eingabe- und Ausgabetokens am angeforderten Kontextfenster `anfrage.options.num_ctx`.
+- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Nur reguläre Aufrufe mit dem jeweiligen Zeitwert zählen für Median und Mittelwert. GPU-Spitzen und Lücken beziehen sich auf alle Aufrufe. Die Gründe für einen Ausschluss können sich überschneiden.
 
 ## Angaben je Lauf
 
-`laeufe/<Plan>/umgebung.json` enthält Auflösung, Zeitlimit, Ollama-Serverversion, GPU 0 und Treiberversion. Nach dem Aufwärmen ergänzt das Labor je Modell den Digest und die Angaben `size` und `size_vram` aus Ollamas Prozessliste in Byte. Die Werte beschreiben das geladene Modell. Die Spitzenbelegung der Karte wird hier nicht gemessen. Nicht verfügbare Angaben bleiben `null`.
+`laeufe/<Plan>/umgebung.json` enthält Auflösung, Zeitlimit und Ollama-Serverversion. Die Datei entsteht beim ersten Start, bevor das erste Modell geladen wird. Dafür muss Ollama laufen. Grafikkarte und Treiber stehen von Hand eingetragen in [katalog/messrechner.json](katalog/messrechner.json).
 
-Beim Neustart vergleicht das Labor die gespeicherte Auflösung und das Zeitlimit mit dem Plan. Prompt, Schema und Modelleinstellungen prüft es anhand der `anfrage` in den vorhandenen Messdateien. Den Digest vergleicht es, sobald das Modell geladen ist. Neue Modelle oder Varianten darf der Plan unter demselben Namen dazubekommen.
+Beim Neustart vergleicht das Labor die gespeicherte Auflösung und das Zeitlimit mit dem Plan. Prompt, Schema und Modelleinstellungen prüft es anhand der `anfrage` in den vorhandenen Messdateien. Ob ein Modell neu geladen wurde, prüft es nicht. Neue Modelle oder Varianten darf der Plan unter demselben Namen dazubekommen.
 
 ## Grafikspeicher der gesamten Karte
 

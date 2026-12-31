@@ -1,11 +1,10 @@
 """Hält fest, unter welchen Bedingungen ein Lauf gemessen wird, und stoppt bei Änderungen."""
 
-import subprocess
 import sys
 from dataclasses import asdict, dataclass
 
 import dateien
-from messen import anfragebau, ollama_aufruf
+from messen import ollama_aufruf
 
 
 # @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
@@ -13,10 +12,7 @@ from messen import anfragebau, ollama_aufruf
 class Laufumgebung:
     aufloesung_dpi: int
     zeitlimit_sekunden: int
-    ollama_version: str | None
-    gpu: str | None
-    treiber: str | None
-    modelle: dict
+    ollama_version: str
 
 
 def pruefe_versuchsbedingungen(plan, belege, anfragen):
@@ -79,54 +75,12 @@ def wurde_anders_gemessen(plan, modell, belege, variante, anfrage):
     return False
 
 
-def speichere_umgebung(plan, modell):
-    """Speichert die Angaben zum geladenen Modell und stoppt, wenn es aktualisiert wurde."""
-    # 1. Vorhandene Angaben laden oder beim ersten Modell neu anlegen
-    pfad = dateien.bestimme_umgebungsdatei(plan)
-    if pfad.exists():
-        umgebung = dateien.lade_json(pfad)
-    else:
-        gpu, treiber = lies_grafikkarte()
-        lauf = Laufumgebung(
-            aufloesung_dpi=plan.aufloesung_dpi,
-            zeitlimit_sekunden=plan.zeitlimit_sekunden,
-            ollama_version=ollama_aufruf.lies_ollama_version(),
-            gpu=gpu,
-            treiber=treiber,
-            modelle={},
-        )
-        umgebung = asdict(lauf)
-
-    # 2. Das Modell beim ersten Mal eintragen
-    einstellungen = anfragebau.lade_modelleinstellungen(modell)
-    modellangaben = ollama_aufruf.lies_modellangaben(einstellungen.ollama_name)
-    bisherige_angaben = umgebung["modelle"].get(modell)
-    if bisherige_angaben is None:
-        umgebung["modelle"][modell] = modellangaben
-        dateien.speichere_json(pfad, umgebung)
-        return
-
-    # 3. Bei einem Neustart die Version vergleichen
-    # Der Digest ist die Prüfsumme des Modells. Nach einem Update ist er ein anderer.
-    if modellangaben is not None and modellangaben["digest"] != bisherige_angaben["digest"]:
-        sys.exit(
-            f"{modell} wurde seit Beginn des Laufs {plan.name} aktualisiert. "
-            "Gib dem Plan einen neuen Namen, damit sich beide Versionen nicht mischen."
-        )
-
-
-def lies_grafikkarte() -> tuple[str | None, str | None]:
-    """Liest einmalig den Namen und die Treiberversion der ersten NVIDIA-Karte."""
-    # check_output liefert die Ausgabe des Programms als Text und meldet einen Fehler beim Abbruch.
-    befehl = ["nvidia-smi", "--id=0", "--query-gpu=name,driver_version", "--format=csv,noheader"]
-    try:
-        ausgabe = subprocess.check_output(befehl, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError) as fehler:
-        print(f"GPU und Treiber unbekannt. Die Messung läuft weiter. {fehler}")
-        return None, None
-    if "," not in ausgabe:
-        print("nvidia-smi lieferte keine Angaben zu GPU und Treiber. Die Messung läuft weiter.")
-        return None, None
-    # Aus "NVIDIA GeForce RTX 4070, 591.44" werden zwei Texte. strip entfernt den Leerraum.
-    name, treiber = ausgabe.split(",")
-    return name.strip(), treiber.strip()
+def speichere_umgebung(plan):
+    """Hält beim ersten Start fest, womit gemessen wird."""
+    lauf = Laufumgebung(
+        aufloesung_dpi=plan.aufloesung_dpi,
+        zeitlimit_sekunden=plan.zeitlimit_sekunden,
+        ollama_version=ollama_aufruf.lies_ollama_version(),
+    )
+    # JSON kennt keine Dataclasses. asdict macht daraus ein Dictionary.
+    dateien.speichere_json(dateien.bestimme_umgebungsdatei(plan), asdict(lauf))

@@ -16,6 +16,9 @@ def messe_modelle(plan):
     belege = belegauswahl.lege_belege_fest(plan)
     anfragen = anfragebau.erstelle_anfragen(plan)
     laufumgebung.pruefe_versuchsbedingungen(plan, belege, anfragen)
+    # Beim Neustart gelten die Angaben vom ersten Start weiter.
+    if not dateien.bestimme_umgebungsdatei(plan).is_file():
+        laufumgebung.speichere_umgebung(plan)
     print(f"Der Lauf {plan.name} startet. Ausgewählte Belege: {len(belege)}.")
 
     for modell in plan.modelle:
@@ -29,11 +32,7 @@ def messe_modelle(plan):
         # 2. Modell vorab laden, damit die Ladezeit nicht in der ersten Messung steckt
         aufwaermfehler = waerme_modell_auf(plan, offene_messungen[0])
 
-        # 3. Festhalten, womit gemessen wird. Ein inzwischen aktualisiertes Modell stoppt den Lauf.
-        # Erst das geladene Modell steht mit seinem Speicherbedarf in Ollamas Prozessliste.
-        laufumgebung.speichere_umgebung(plan, modell)
-
-        # 4. Jede Messung sofort speichern, damit sie bei einem Abbruch erhalten bleibt
+        # 3. Jede Messung sofort speichern, damit sie bei einem Abbruch erhalten bleibt
         for offene_messung in offene_messungen:
             messung = messe_beleg(plan, offene_messung, aufwaermfehler)
             # JSON kennt keine Dataclasses. asdict macht aus der Messung ein Dictionary.
