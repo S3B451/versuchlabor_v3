@@ -144,4 +144,4 @@ Das Labor liest `../../rechnungen_synthetisch` (Belege und Referenzwerte) und ä
 
 Der Bericht der ersten Versuchsreihe mit 900 Messungen liegt nur lokal in `ergebnisse/archiv900`. Das Labor kann ihn nicht mehr neu erstellen.
 
-Weitere Unterlagen: [Aufbau](SYSTEMATIK.md) · [Python-Leitfaden](../versuchslabor/python_coding_leitfaden_f_r_prototypen.md) · [Versuchsplan der ersten Reihe](../optimierung/Protokoll.md) · [Sonderfälle](../optimierung/fehler/Sonderfaelle.md)
+Weitere Unterlagen: [Aufbau](SYSTEMATIK.md) · [Python-Leitfaden](../versuchslabor/python_coding_leitfaden_f_r_prototypen_v2.md) · [Versuchsplan der ersten Reihe](../optimierung/Protokoll.md) · [Sonderfälle](../optimierung/fehler/Sonderfaelle.md)

@@ -14,6 +14,7 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | **[main.py](main.py)** | **Startpunkt**: erst messen, dann auswerten | |
 | [einrichten.sh](einrichten.sh) | Legt nach dem Herunterladen `.venv` an, installiert die Pakete und startet die Tests | |
 | [.gitattributes](.gitattributes) | Sorgt dafür, dass `einrichten.sh` auch unter Windows lauffähig ausgecheckt wird | |
+| [AGENTS.md](AGENTS.md) | Regeln und Begriffe für Coding-Agents. [CLAUDE.md](CLAUDE.md) verweist darauf. | |
 | [versuchsplan.py](versuchsplan.py) | Legt fest, was getestet wird | |
 | [belegauswahl.py](belegauswahl.py) | Legt die Belege eines Laufs fest, prüft Plan und Eingabedateien und speichert die Auswahl | `pymupdf` |
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
