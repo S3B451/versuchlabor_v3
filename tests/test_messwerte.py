@@ -16,6 +16,7 @@ def test_leistungswerte(tmp_path, monkeypatch):
     """Prüft, dass alle Werte einer Messung das Speichern und Laden unverändert überstehen."""
     monkeypatch.setattr(dateien, "LAEUFE", tmp_path)
     messung = testhilfen.erstelle_testmessung(testhilfen.VOLLSTAENDIGE_ANTWORT)
+    # replace kopiert den Plan und ändert dabei die genannten Werte.
     plan = replace(versuchsplan.funktionstest, modelle=[messung.modell])
     testhilfen.speichere_testmessung(plan, messung)
     # Zwei Dataclasses sind gleich, wenn alle ihre Werte gleich sind.
@@ -51,6 +52,7 @@ def test_messzeiten():
         messzeiten.append(messzeit)
 
     # 3. Die Übersicht nennt alle fünf Aufrufe. Die Zeiten stammen nur vom ungestörten.
+    # DataFrame ist eine Tabelle. Jede Messzeit wird eine Zeile.
     uebersicht = zeiten.erstelle_uebersicht(pandas.DataFrame(messzeiten))
     # set_index erlaubt die Auswahl einer Zeile über ihre Seitenklasse.
     je_klasse = uebersicht.set_index("seitenklasse")

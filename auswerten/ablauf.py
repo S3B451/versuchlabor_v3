@@ -38,7 +38,6 @@ def werte_messungen_aus(plan, ordner):
 
     # 3. Treffer zählen und Zeiten zusammenfassen
     geplant_je_variante = len(plan.modelle) * len(belege)
-    geplante_messungen = geplant_je_variante * len(plan.varianten)
     # DataFrame ist eine Tabelle. Jeder Vergleich wird eine Zeile.
     tabelle = pandas.DataFrame(vergleiche)
     rangliste = zaehlung.erstelle_rangliste(tabelle, geplant_je_variante)
@@ -56,6 +55,7 @@ def werte_messungen_aus(plan, ordner):
         zeituebersicht=zeituebersicht,
     )
     bericht.zeichne_rangliste(ordner / "rangliste.png", rangliste)
+    # index enthält die Namen der Varianten.
     for variante in rangliste.index:
         bericht.zeichne_felder(
             pfad=ordner / f"felder_{variante}.png",
@@ -65,9 +65,10 @@ def werte_messungen_aus(plan, ordner):
         )
 
     # 5. Ergebnis melden
+    geplante_messungen = geplant_je_variante * len(plan.varianten)
     print(f"Ausgewertete Messungen: {len(messungen)} von {geplante_messungen}.")
     if len(messungen) < geplante_messungen:
-        print("Die Rangliste ist vorläufig, denn es fehlen noch Messungen.")
+        print(f"Im Lauf {plan.name} fehlen noch Messungen. Die Rangliste ist vorläufig.")
     # to_string zeigt alle Spalten. print allein würde breite Tabellen kürzen.
     # na_rep zeigt einen Strich, wenn die Dauer unbekannt ist.
     ausgabetext = rangliste.to_string(na_rep="–")
@@ -98,10 +99,10 @@ class Feldvergleich:
 def vergleiche_felder(plan, messung, gelesene_antwort):
     """Vergleicht die acht Felder eines Modellaufrufs mit den Referenzwerten des Belegs."""
     # 1. Referenzwerte einmal je Messung lesen
-    ausgabe = gelesene_antwort.ausgabe
     referenzwerte = laden.lade_referenzwerte(plan, messung.beleg)
 
     # 2. Erst das Urteil fällen, dann die Werte für den Bericht übernehmen
+    ausgabe = gelesene_antwort.ausgabe
     vergleiche = []
     for feld in bewertung.FELDER:
         soll = referenzwerte[feld]

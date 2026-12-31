@@ -19,18 +19,18 @@ class Laufumgebung:
 
 def speichere_umgebung(plan, anfragen):
     """Hält beim ersten Start fest, womit gemessen wird."""
-    lauf = Laufumgebung(
+    umgebung = Laufumgebung(
         aufloesung_dpi=plan.aufloesung_dpi,
         zeitlimit_sekunden=plan.zeitlimit_sekunden,
         ollama_version=ollama_aufruf.lies_ollama_version(),
         anfragen=anfragen,
     )
     # JSON kennt keine Dataclasses. asdict macht daraus ein Dictionary.
-    dateien.speichere_json(dateien.bestimme_umgebungsdatei(plan), asdict(lauf))
+    dateien.speichere_json(dateien.bestimme_umgebungsdatei(plan), asdict(umgebung))
 
 
 def pruefe_versuchsbedingungen(plan, anfragen):
-    """Stoppt einen Neustart unter anderen Bedingungen. Neue Modelle und Varianten sind erlaubt."""
+    """Stoppt bei geänderten Bedingungen und speichert neue Modelle und Varianten."""
     # 1. Mit den Bedingungen vom ersten Start vergleichen
     umgebungsdatei = dateien.bestimme_umgebungsdatei(plan)
     umgebung = dateien.lade_json(umgebungsdatei)
@@ -40,6 +40,7 @@ def pruefe_versuchsbedingungen(plan, anfragen):
         geaendert.append("Auflösung")
     if umgebung["zeitlimit_sekunden"] != plan.zeitlimit_sekunden:
         geaendert.append("Zeitlimit")
+    # items liefert zu jedem Eintrag den Schlüssel und den Wert.
     for name, anfrage in anfragen.items():
         if name in bisherige_anfragen and bisherige_anfragen[name] != anfrage:
             geaendert.append(f"Prompt, Schema oder Modelleinstellungen von {name}")

@@ -18,11 +18,11 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [belegauswahl.py](belegauswahl.py) | Legt die Belege eines Laufs fest, prüft Plan und Eingabedateien und speichert die Auswahl | `pymupdf` |
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
 | [messwerte.py](messwerte.py) | Beschreibt, was `messen` über einen Aufruf speichert und `auswerten` wieder liest | |
-| **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | `ollama` |
+| **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | |
 | [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit, Ollama-Version und Anfragen und stoppt einen Neustart unter anderen Bedingungen | |
 | [messen/pdf_bilder.py](messen/pdf_bilder.py) | Wandelt einen Beleg in Bilder um | `pymupdf` |
 | [messen/anfragebau.py](messen/anfragebau.py) | Baut die Nachrichten nach `nachrichtenformat` aus dem [Modellkatalog](katalog/modelle.json) und setzt das Ausgabeformat nach `format` | |
-| [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Schickt Anfragen und liest Zeiten, Tokens und die Version von Ollama | `ollama`, `httpx` |
+| [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Öffnet die Verbindung, schickt Anfragen und liest Zeiten, Tokens und die Version von Ollama | `ollama`, `httpx` |
 | [katalog/messrechner.json](katalog/messrechner.json) | Hält Grafikkarte und Treiber des Messrechners fest. Reine Dokumentation, kein Code liest sie. | |
 | **[auswerten/ablauf.py](auswerten/ablauf.py)** | **Schritt 2**: vergleicht die Messungen mit den Referenzwerten | `pandas` |
 | [auswerten/laden.py](auswerten/laden.py) | Lädt Messungen und Referenzwerte | |

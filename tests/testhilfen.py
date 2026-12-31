@@ -39,6 +39,7 @@ def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
 
 def speichere_testmessung(plan, messung):
     """Speichert die Messung im selben Format wie ollama_aufruf.Messung."""
+    # asdict macht aus der Dataclass ein Dictionary, denn JSON kennt keine Dataclasses.
     messinhalt = {
         "anfrage": {"options": {"num_ctx": messung.kontextfenster}},
         "antwort": messung.antwort,

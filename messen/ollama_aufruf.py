@@ -26,7 +26,7 @@ class Messung:
     leistung: messwerte.Leistung
 
 
-def befrage_modell(verbindung, anfrage, bilder):
+def befrage_modell(verbindung, anfrage, bilder) -> Messung:
     """Liefert die Antwort oder den technischen Fehler mit den verfügbaren Messwerten."""
     # 1. Bilder in eine Kopie der Nachrichten einfügen
     # deepcopy kopiert auch die Dictionaries innerhalb der Liste.
@@ -87,7 +87,14 @@ def befrage_modell(verbindung, anfrage, bilder):
     )
 
 
+def oeffne_verbindung(plan):
+    """Öffnet die Verbindung zu Ollama. Alle Aufrufe eines Laufs nutzen dieselbe."""
+    # Das Öffnen dauert etwa eine Viertelsekunde. Sie soll nicht in jeder Messung stecken.
+    return ollama.Client(host=ADRESSE, timeout=plan.zeitlimit_sekunden)
+
+
 def lies_ollama_version():
     """Fragt die Version des lokalen Servers ab."""
+    # get ruft eine Adresse ab wie ein Browser. json liest das Dictionary aus der Antwort.
     antwort = httpx.get(f"{ADRESSE}/api/version")
     return antwort.json()["version"]

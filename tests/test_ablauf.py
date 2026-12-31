@@ -25,6 +25,7 @@ def test_versuchsbedingungen(tmp_path, monkeypatch):
     laufumgebung.speichere_umgebung(plan, anfragen)
 
     # 2. Mit einer neuen Variante darf der Lauf weitergehen. Ein Abbruch ließe den Test scheitern.
+    # replace kopiert den Plan und ändert dabei die genannten Werte.
     anfragen = anfragebau.erstelle_anfragen(replace(plan, varianten=["G", "I"]))
     laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
 
@@ -61,6 +62,7 @@ def test_auswertung(tmp_path, monkeypatch, capsys):
     assert "Ausgewertete Messungen: 2 von 3." in capsys.readouterr().out
 
     # 3. Der Bericht ist vollständig. Ohne Messung gibt es kein Diagramm.
+    # iterdir liefert die Einträge des Ordners.
     berichte = []
     for pfad in sorted((tmp_path / "berichte").iterdir()):
         berichte.append(pfad.name)

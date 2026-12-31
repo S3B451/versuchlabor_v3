@@ -72,7 +72,7 @@ Vor der ersten Modellanfrage öffnet das Labor jede PDF einmal. Es meldet doppel
 
 Das Labor liest Prompts, Schemas und Modelleinstellungen einmal beim Start. Änderungen am Katalog wirken erst beim nächsten Start.
 
-Es geht für jedes Modell eine Variante nach der anderen durch. Vor der ersten offenen Messung je Modell lädt es das Modell mit der synthetischen Rechnung SYN-19. Ist SYN-19 selbst zuerst an der Reihe, verwendet es SYN-01. Ein bereits vollständiger Lauf braucht keinen Aufwärmaufruf.
+Es geht für jedes Modell eine Variante nach der anderen durch. Vor der ersten offenen Messung je Modell lädt es das Modell mit dem synthetischen Beleg SYN-19. Ist SYN-19 selbst zuerst an der Reihe, verwendet es SYN-01. Ein bereits vollständiger Lauf braucht keinen Aufwärmaufruf.
 
 Der Aufwärmaufruf zählt für die Auswertung nicht mit. Schlägt er fehl, zeigt das Labor eine Meldung und misst weiter. Die erste Messung kann dann länger dauern. Beim Fortsetzen wärmt es nur Modelle mit offenen Messungen erneut auf.
 
