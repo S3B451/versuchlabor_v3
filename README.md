@@ -125,12 +125,14 @@ Unabhängig davon legt `format` fest, was Ollama bei der Antwort erzwingt. `sche
 ## Prüfen, ob die Auswertung noch stimmt
 
 ```powershell
-python sonderfaelle.py
+python -m pytest
 ```
 
-Das Programm prüft an ausgewählten Fällen Schreibweisen, Feldurteile, Zeiten, Belegauswahl, den Stopp bei geänderten Bedingungen und beschädigte Messdateien. Stimmt etwas nicht, bricht es ab und zeigt die betroffene Zeile.
+Das startet alle Tests im Ordner `tests`. Sie prüfen an ausgewählten Fällen Schreibweisen, Feldurteile, Zeiten, den Stopp bei geänderten Bedingungen und eine kleine Auswertung mit Bericht. Am Ende steht, wie viele Tests bestanden sind. Schlägt einer fehl, zeigt pytest die betroffene Zeile mit den verglichenen Werten.
 
-Die Prüfung läuft ohne Ollama. Sie legt Testdateien in einem temporären Ordner an und entfernt ihn anschließend. Deine Messungen und Berichte bleiben unverändert.
+Einen einzelnen Test startest du mit seinem Namen, zum Beispiel `python -m pytest -k test_betraege`.
+
+Die Tests laufen ohne Ollama. Ihre Dateien legen sie außerhalb des Labors in einem temporären Ordner an. Deine Messungen und Berichte bleiben unverändert.
 
 ## Was als richtig zählt
 

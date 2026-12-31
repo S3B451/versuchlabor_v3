@@ -13,13 +13,12 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 |---|---|---|
 | **[main.py](main.py)** | **Startpunkt**: erst messen, dann auswerten | |
 | [grafikspeicher.ps1](grafikspeicher.ps1) | Zeichnet im zweiten PowerShell-Fenster die Speicherbelegung von GPU 0 auf | `nvidia-smi` |
-| [einrichten.sh](einrichten.sh) | Legt nach dem Herunterladen `.venv` an, installiert die Pakete und startet `sonderfaelle.py` | |
+| [einrichten.sh](einrichten.sh) | Legt nach dem Herunterladen `.venv` an, installiert die Pakete und startet die Tests | |
 | [.gitattributes](.gitattributes) | Sorgt dafür, dass `einrichten.sh` auch unter Windows lauffähig ausgecheckt wird | |
 | [versuchsplan.py](versuchsplan.py) | Legt fest, was getestet wird | |
 | [belegauswahl.py](belegauswahl.py) | Legt die Belege eines Laufs fest, prüft Plan und Eingabedateien und speichert die Auswahl | `pymupdf` |
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
 | [messwerte.py](messwerte.py) | Beschreibt, was `messen` über einen Aufruf speichert und `auswerten` wieder liest | |
-| [sonderfaelle.py](sonderfaelle.py) | Eigener Start ohne Ollama: prüft Schreibweisen, Feldurteile, Zeiten, Belegauswahl, Neustart und Berichte in einem Testordner | `tempfile`, `contextlib`, `unittest.mock` |
 | **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | |
 | [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit, Ollama-Version, Grafikkarte und Modellangaben und stoppt einen Neustart unter anderen Bedingungen | `nvidia-smi` |
 | [messen/pdf_bilder.py](messen/pdf_bilder.py) | Wandelt einen Beleg in Bilder um | `pymupdf` |
@@ -33,6 +32,11 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [auswerten/grafikspeicher.py](auswerten/grafikspeicher.py) | Lädt die Aufzeichnungen von `grafikspeicher.ps1` und ordnet sie den Aufrufen zu | `datetime`, `pandas` |
 | [auswerten/zeiten.py](auswerten/zeiten.py) | Erstellt Messzeiten und Zeitübersicht | `pandas` |
 | [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Excel-Datei und Diagramme und entfernt frühere Berichte, zu denen keine Messungen mehr vorliegen | `pandas`, `seaborn`, `matplotlib`, `xlsxwriter` |
+| [tests/test_bewertung.py](tests/test_bewertung.py) | Prüft Beträge, Schreibweisen, Feldurteile und exakte Treffer | |
+| [tests/test_messwerte.py](tests/test_messwerte.py) | Prüft Leistungswerte, Zeitkennzahlen und Grafikspeicher | `pytest` |
+| [tests/test_ablauf.py](tests/test_ablauf.py) | Prüft den Stopp bei geänderten Bedingungen und eine kleine Auswertung mit Bericht | `pytest` |
+| [tests/testhilfen.py](tests/testhilfen.py) | Stellt den Tests eine Beispielmessung bereit | |
+| [pytest.ini](pytest.ini) | Sorgt dafür, dass die Tests die Dateien im Hauptordner finden | `pytest` |
 
 `messen` und `auswerten` benutzen sich nicht gegenseitig. Verbunden sind sie nur über die Messdateien.
 

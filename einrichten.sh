@@ -36,5 +36,5 @@ if [ ! -d "../../rechnungen_synthetisch" ]; then
 fi
 
 # 4. Prüfen, ob alles zusammenspielt. Ollama wird dafür nicht gebraucht.
-"$python_der_umgebung" sonderfaelle.py
+"$python_der_umgebung" -m pytest
 echo "Das Labor ist eingerichtet. Zum Messen brauchst du noch Ollama und die Modelle aus katalog/modelle.json."
