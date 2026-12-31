@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "properties": {
+    "Rechnungsnummer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Rechnungsteller": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Rechnungsdatum": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum_von": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum_bis": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Betrag_Brutto": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "IBAN": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "Rechnungsnummer",
+    "Rechnungsteller",
+    "Rechnungsdatum",
+    "Leistungsdatum",
+    "Leistungsdatum_von",
+    "Leistungsdatum_bis",
+    "Betrag_Brutto",
+    "IBAN"
+  ],
+  "additionalProperties": false
+}

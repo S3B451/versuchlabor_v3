@@ -1,0 +1,2 @@
+# Bash versteht nur Zeilenenden im Linux-Format. Git würde sie unter Windows sonst umwandeln.
+*.sh text eol=lf

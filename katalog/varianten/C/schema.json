@@ -1,0 +1,95 @@
+{
+  "type": "object",
+  "properties": {
+    "Rechnungsteller": {
+      "description": "Vollständiger Firmen- oder Personenname aus der Absenderzeile, mit Rechtsform.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Rechnungsnummer": {
+      "description": "Belegnummer dieser Rechnung als Text, keine Kundennummer. Führende Nullen bleiben.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Rechnungsdatum": {
+      "description": "Gedrucktes Datum der Ausstellung, auch Briefdatum. Keine Stempel oder Fälligkeit.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{2}\\.[0-9]{2}\\.(19|20)[0-9]{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Betrag_Brutto": {
+      "description": "Voller gedruckter Bruttobetrag dieser Rechnung nach eigenen Abschlägen und Sicherheiten, vor Skonto und Fremdverrechnung. Vorzeichen behalten.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum": {
+      "description": "Nur ein ausdrücklich datierter einzelner Einsatz, Arbeitstag, Termin oder Lieferdatum. Sonst null.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{2}\\.[0-9]{2}\\.(19|20)[0-9]{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Leistungsdatum_von": {
+      "description": "Nur Beginn eines Zeitraums, Montagebeginn oder erster mehrerer Ausführungstage. Sonst null.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{2}\\.[0-9]{2}\\.(19|20)[0-9]{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Leistungsdatum_bis": {
+      "description": "Nur Ende eines Zeitraums oder letzter mehrerer Ausführungstage. Sonst null.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{2}\\.[0-9]{2}\\.(19|20)[0-9]{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "IBAN": {
+      "description": "Alle vollständigen unterschiedlichen IBANs inklusive Anlagen. Jeweils ohne Bankname, BIC oder Steuer-ID.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "Rechnungsteller",
+    "Rechnungsnummer",
+    "Rechnungsdatum",
+    "Betrag_Brutto",
+    "Leistungsdatum",
+    "Leistungsdatum_von",
+    "Leistungsdatum_bis",
+    "IBAN"
+  ],
+  "additionalProperties": false
+}

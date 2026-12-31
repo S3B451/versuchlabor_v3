@@ -1,0 +1,75 @@
+{
+  "type": "object",
+  "properties": {
+    "Rechnungsnummer": {
+      "description": "Belegnummer dieser Rechnung als Text, keine Kundennummer. Führende Nullen bleiben.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Rechnungsteller": {
+      "description": "Vollständiger Firmen- oder Personenname aus der Absenderzeile, mit Rechtsform.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "IBAN": {
+      "description": "Alle vollständigen unterschiedlichen IBANs inklusive Anlagen. Jeweils ohne Bankname, BIC oder Steuer-ID.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "Rechnungsdatum": {
+      "description": "Gedrucktes Datum der Ausstellung, auch Briefdatum. Keine Stempel oder Fälligkeit.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum": {
+      "description": "Nur ein ausdrücklich datierter einzelner Einsatz, Arbeitstag, Termin oder Lieferdatum. Sonst null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum_von": {
+      "description": "Nur Beginn eines Zeitraums, Montagebeginn oder erster mehrerer Ausführungstage. Sonst null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Leistungsdatum_bis": {
+      "description": "Nur Ende eines Zeitraums oder letzter mehrerer Ausführungstage. Sonst null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Betrag_Brutto": {
+      "description": "Voller gedruckter Bruttobetrag dieser Rechnung nach eigenen Abschlägen und Sicherheiten, vor Skonto und Fremdverrechnung. Vorzeichen behalten.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "Rechnungsnummer",
+    "Rechnungsteller",
+    "IBAN",
+    "Rechnungsdatum",
+    "Leistungsdatum",
+    "Leistungsdatum_von",
+    "Leistungsdatum_bis",
+    "Betrag_Brutto"
+  ],
+  "additionalProperties": false
+}

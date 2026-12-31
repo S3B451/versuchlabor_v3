@@ -1,0 +1,18 @@
+# Von Python und Ruff erzeugt
+__pycache__/
+.ruff_cache/
+
+# Virtuelle Umgebung
+.venv/
+
+# Messungen. Sie liegen nur auf diesem Rechner.
+/laeufe/
+
+# Berichte und das Archiv. Ohne ergebnisse/archiv/feldwerte.csv läuft pruefe_archiv.py nicht.
+/ergebnisse/
+
+# Regeln für Coding-Agents, Einführung und Planung
+/AGENTS.md
+/CLAUDE.md
+/human_onboarding.md
+plan_erweiterung.md

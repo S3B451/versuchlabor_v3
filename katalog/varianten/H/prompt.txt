@@ -1,0 +1,5 @@
+Extrahiere aus allen Seiten derselben Rechnung die folgenden Felder als JSON. Unbekannt oder nicht angegeben = null.
+Rechnungsnummer exakt, mit allen Zeichen. Rechnungsteller ist der vollständige Absender mit Rechtsform. Rechnungsdatum ist das gedruckte Ausstellungsdatum, nie Eingang oder Zahlungsfrist.
+Für einen einzeln datierten Einsatz oder eine Lieferung nur Leistungsdatum angeben. Bei einem Zeitraum nur Leistungsdatum_von und Leistungsdatum_bis. Offene Grenzen leer lassen. Mehrere Einsatztage als Spanne. Keine Tagesangabe bei gemeinsamem Feld, Gleichsetzung mit Rechnungsdatum oder bloßem Monat. Daten TT.MM.JJJJ.
+Betrag_Brutto vollständig wie gedruckt einschließlich Cent und Vorzeichen, nach eigenen Abschlägen, vor Skonto, Fremdverrechnung und handschriftlicher Kürzung.
+IBAN enthält alle verschiedenen IBANs auf allen Seiten in Vierergruppen mit Leerzeichen, ohne BIC.

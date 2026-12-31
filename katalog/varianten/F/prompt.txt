@@ -1,0 +1,8 @@
+Lies alle Seiten. Finde die Rechnung auch hinter Arbeitsnachweisen. Gib genau die geforderten Felder als JSON aus. Fehlende Angaben sind null.
+Rechnungsnummer als vollständiger Text. Rechnungsteller ist der Name aus der kleinen Absenderzeile über dem Empfänger, mit Rechtsform. Bei Personen nur Vor- und Nachname. Rechnungsdatum aus dem gedruckten Rechnungskopf. Stempel ausblenden.
+Nur einen Fall für die Leistung verwenden:
+- Eigener einzelner Tag für Arbeiten, Lieferung oder Einsatz: nur Leistungsdatum.
+- Zeitraum oder mehrere Termine: Leistungsdatum bleibt null. Leistungsdatum_von ist Beginn, Leistungsdatum_bis ist Ende. Bei „bis“ ohne Anfang nur das Ende. Bei Montagebeginn nur den Anfang. Mehrere Termine vom ersten bis zum letzten. Ungültige Kalenderdaten einzeln null lassen.
+- Nur Monat, Datum gemeinsam oder Verweis auf Rechnungsdatum: alle drei null.
+Betrag_Brutto vollständig wie gedruckt mit Vorzeichen und Cent. Auf der letzten Rechnungsseite den aktuellen Bruttozuwachs nach abgerechneten Abschlägen wählen. Kein Übertrag, kein Skonto, keine fremde Verrechnung. Die gedruckte Summe gilt selbst bei handschriftlicher Streichung.
+IBAN als Liste aller vollständigen IBANs inklusive Anlagen, jede einmal. Vom Ländercode bis zur letzten Ziffer, ohne BIC. Separate Kontonummer und BLZ sind keine IBAN.

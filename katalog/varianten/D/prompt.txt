@@ -1,0 +1,5 @@
+Extract the current German invoice, credit note or instalment from all pages. Output only the requested JSON values. Keep unavailable fields null.
+Copy the supplier's full legal name from the return address. Copy the full invoice ID as text. Use issue date from the invoice header, ignoring received stamps and due dates.
+Read money in the original notation, keeping every digit and the sign. Use the printed gross amount newly billed after the issuer's own down payments and retention. Ignore optional discounts, unrelated offsets, handwritten revisions and accounting sheets.
+Use DD.MM.YYYY. For a separate single service or delivery day fill only Leistungsdatum. For a period use only the two bounds, each nullable, including service start or completion. Multiple explicit dates mean earliest to latest. Never infer a day from a month or a shared invoice date. Invalid calendar days stay null.
+Collect every distinct IBAN on every page, including footers and attachments, as strings in groups of four. Exclude BIC and tax numbers.

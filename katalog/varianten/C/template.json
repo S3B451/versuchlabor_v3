@@ -1,0 +1,12 @@
+{
+  "Rechnungsteller": "verbatim-string",
+  "Rechnungsnummer": "verbatim-string",
+  "Rechnungsdatum": "verbatim-string",
+  "Betrag_Brutto": "verbatim-string",
+  "Leistungsdatum": "verbatim-string",
+  "Leistungsdatum_von": "verbatim-string",
+  "Leistungsdatum_bis": "verbatim-string",
+  "IBAN": [
+    "verbatim-string"
+  ]
+}

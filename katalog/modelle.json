@@ -1,0 +1,74 @@
+{
+  "qwen3.5": {
+    "model": "qwen3.5:9b-q4_K_M",
+    "format": "schema",
+    "think": false,
+    "options": {
+      "temperature": 0,
+      "top_p": 0.8,
+      "top_k": 20,
+      "min_p": 0,
+      "presence_penalty": 0,
+      "repeat_penalty": 1,
+      "num_ctx": 40960,
+      "num_predict": 640,
+      "seed": 42
+    }
+  },
+  "nuextract3": {
+    "model": "numind/nuextract3:Q4_K_M",
+    "format": "schema",
+    "think": false,
+    "options": {
+      "temperature": 0,
+      "top_p": 1,
+      "top_k": 0,
+      "repeat_penalty": 1,
+      "num_ctx": 40960,
+      "num_predict": 640,
+      "seed": 42,
+      "presence_penalty": 0
+    }
+  },
+  "gemma4": {
+    "model": "gemma4:e4b-it-q4_K_M",
+    "format": "schema",
+    "think": false,
+    "options": {
+      "temperature": 0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "repeat_penalty": 1,
+      "num_ctx": 24576,
+      "num_predict": 640,
+      "seed": 42,
+      "presence_penalty": 0
+    }
+  },
+  "granite-vision": {
+    "model": "granite-vision-5.0:4b-q4_K_M",
+    "format": "json",
+    "think": null,
+    "options": {
+      "temperature": 0,
+      "repeat_penalty": 1,
+      "num_ctx": 32768,
+      "num_predict": 640,
+      "seed": 42,
+      "presence_penalty": 0
+    }
+  },
+  "ministral3": {
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "format": "schema",
+    "think": null,
+    "options": {
+      "temperature": 0,
+      "repeat_penalty": 1,
+      "num_ctx": 24576,
+      "num_predict": 640,
+      "seed": 42,
+      "presence_penalty": 0
+    }
+  }
+}

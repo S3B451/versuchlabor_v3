@@ -1,0 +1,3 @@
+Erfasse den aktuellen Beleg aus allen Seiten. Suche die Rechnungsseiten auch nach Arbeitsnachweisen. Übernimm ausschließlich belegte Angaben. Fehlend, offen oder ungültig bedeutet null.
+Für Datumsangaben gilt TT.MM.JJJJ, ein kurzes Jahr JJ bedeutet 20JJ. Leistungsdaten nur bei eigenständiger Tagesangabe. Bei gemeinsamem Feld, Verweis aufs Rechnungsdatum, bloßem Monat oder Quartal alle drei null. Einzeltermin und Zeitraum schließen einander aus. Grenzen separat lesen.
+Geldbetrag in voller Höhe mit zwei Nachkommastellen, Dezimalpunkt ohne Tausendertrennzeichen. Der gedruckte Wert zählt auch bei nachträglicher Streichung. Nur Bankverbindungen aus dem Dokument, deutsche IBAN mit DE und 20 Ziffern in Vierergruppen.

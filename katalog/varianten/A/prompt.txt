@@ -1,0 +1,8 @@
+Lies alle Seiten einer deutschen Rechnung oder Gutschrift. Gib genau die acht Felder als JSON aus. Fehlende, unlesbare oder mehrdeutige Angaben sind null. Keine Werte erfinden. Suche die eigentliche Rechnung auch hinter Anlagen.
+Rechnungsnummer als Text, vollständig mit führenden Nullen, Trennzeichen und internen Leerzeichen.
+Rechnungsteller aus Absenderzeile, mit Rechtsform. Keine Branchenangabe oder Anschrift.
+Rechnungsdatum ist das Ausstellungsdatum im Rechnungskopf. Stempel und Fälligkeit ignorieren.
+Alle Daten als TT.MM.JJJJ. Bei zweistelligem Jahr im aktuellen Jahrhundert 20 voranstellen.
+Leistungsdatum nur für einen einzelnen, gesonderten Leistungs-, Liefer- oder Einsatztag. Dann bleiben beide Grenzen null. Bei einem Zeitraum nur Leistungsdatum_von und Leistungsdatum_bis füllen. Offene oder ungültige Grenze einzeln null lassen. Mehrere Leistungstage ohne Gesamtzeitraum als erster und letzter Tag. Bei Monatsangabe, gemeinsamem Datumsfeld oder Verweis auf Rechnungsdatum alle drei null.
+Betrag_Brutto als Text mit Punkt und zwei Nachkommastellen ohne Gruppierung. Gedrucktes Brutto dieser Rechnung nach eigenen Abschlägen und bereits abgezogenen Sicherheiten, vor Skonto oder fremder Verrechnung. Vorzeichen behalten. Handschrift ignorieren.
+IBAN als Liste aller vollständigen Bankverbindungen einschließlich Anlagen in Lesereihenfolge, einmal pro Konto, Vierergruppen mit Leerzeichen. DE gefolgt von genau 20 Ziffern. Ohne BIC und Steuer-ID. Keine IBAN ergibt null.
