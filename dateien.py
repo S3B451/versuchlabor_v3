@@ -10,16 +10,12 @@ EINGABEN = LABOR / "eingaben"
 LAEUFE = LABOR / "laeufe"
 ERGEBNISSE = LABOR / "ergebnisse"
 # vielleicht zentrales utils verzeichnis mit einstellungsdaeti?
-# Diese beiden Ordner enthalten Originaldaten. Das Labor liest sie nur.
-ARCHIV = LABOR.parent / "optimierung" / "messungen" / "haupt"
+# Dieser Ordner enthält Originaldaten. Das Labor liest ihn nur.
 SYNTHETISCHE_BELEGE = LABOR.parent.parent / "rechnungen_synthetisch"
 
 
 def bestimme_laufordner(plan) -> Path:
-    """Nennt den Ordner mit den Messungen. Nur das Archiv hat dafür einen eigenen Ort im Plan."""
-    if plan.messordner is None:
-        return LAEUFE / plan.name
-    return plan.messordner
+    return LAEUFE / plan.name
 
 
 def bestimme_auswahldatei(plan) -> Path:

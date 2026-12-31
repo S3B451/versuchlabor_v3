@@ -11,7 +11,7 @@ __pycache__/
 # Batches mit PDFs und Referenzwerten. Dort können echte Rechnungen liegen.
 /eingaben/
 
-# Berichte und das Archiv. Ohne ergebnisse/archiv/feldwerte.csv läuft pruefe_archiv.py nicht.
+# Berichte, auch die der ersten Versuchsreihe
 /ergebnisse/
 
 # Regeln für Coding-Agents, Einführung und Planung

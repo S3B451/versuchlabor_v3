@@ -13,14 +13,13 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 |---|---|---|
 | **[main.py](main.py)** | **Startpunkt**: erst messen, dann auswerten | |
 | [grafikspeicher.ps1](grafikspeicher.ps1) | Zeichnet im zweiten PowerShell-Fenster die Speicherbelegung von GPU 0 auf | `nvidia-smi` |
-| [einrichten.sh](einrichten.sh) | Legt nach dem Herunterladen `.venv` an, installiert die Pakete und startet `pruefe_archiv.py`, falls das Archiv da ist | |
+| [einrichten.sh](einrichten.sh) | Legt nach dem Herunterladen `.venv` an, installiert die Pakete und startet `sonderfaelle.py` | |
 | [.gitattributes](.gitattributes) | Sorgt dafür, dass `einrichten.sh` auch unter Windows lauffähig ausgecheckt wird | |
 | [versuchsplan.py](versuchsplan.py) | Legt fest, was getestet wird | |
 | [belegauswahl.py](belegauswahl.py) | Legt die Belege eines Laufs fest, prüft Plan und Eingabedateien und speichert die Auswahl | `pymupdf` |
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
 | [messwerte.py](messwerte.py) | Beschreibt, was `messen` über einen Aufruf speichert und `auswerten` wieder liest | |
-| [pruefe_archiv.py](pruefe_archiv.py) | Vergleicht die Urteile mit dem Archiv und startet die Prüfung der Sonderfälle | `pandas` |
-| [sonderfaelle.py](sonderfaelle.py) | Prüft Schreibweisen, Feldurteile, beschädigte Messdateien und Berichte in einem Testordner | `tempfile`, `contextlib` |
+| [sonderfaelle.py](sonderfaelle.py) | Eigener Start ohne Ollama: prüft Schreibweisen, Feldurteile, Zeiten, Belegauswahl, Neustart und Berichte in einem Testordner | `tempfile`, `contextlib`, `unittest.mock` |
 | **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | |
 | [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit, Ollama-Version, Grafikkarte und Modellangaben und stoppt einen Neustart unter anderen Bedingungen | `nvidia-smi` |
 | [messen/pdf_bilder.py](messen/pdf_bilder.py) | Wandelt einen Beleg in Bilder um | `pymupdf` |
@@ -39,7 +38,7 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 
 ## Welche Belege zum Lauf gehören
 
-Beim Messen liefert `belegauswahl.lege_belege_fest` die Beleg-IDs in der Reihenfolge des Laufs, beim Auswerten `belegauswahl.lade_belege`. Eine ID ist der Dateiname ohne Endung. Beim ersten Messstart entsteht nach der Prüfung `laeufe/<Plan>/belege.json` mit `batch` und `belege`. Beim Fortsetzen und Auswerten gilt dieselbe Liste. Das Archiv und ältere Läufe ohne Auswahldatei verwenden die feste Auswahl aus dem Plan.
+Beim Messen liefert `belegauswahl.lege_belege_fest` die Beleg-IDs in der Reihenfolge des Laufs, beim Auswerten `belegauswahl.lade_belege`. Eine ID ist der Dateiname ohne Endung. Beim ersten Messstart entsteht nach der Prüfung `laeufe/<Plan>/belege.json` mit `batch` und `belege`. Beim Fortsetzen und Auswerten gilt dieselbe Liste. Ohne diese Datei stoppt die Auswertung mit einem Hinweis.
 
 Eigene Batches liegen in `eingaben/<Batch>/belege/` und `eingaben/<Batch>/referenzen/`. Im Batch `synthetisch` liegen PDF und JSON weiterhin zusammen in `../../rechnungen_synthetisch`. Beim Messen prüft das Labor nur, ob die Referenzdateien vorhanden sind.
 
@@ -54,21 +53,21 @@ Der Pfad nennt Lauf, Variante, Modell und Beleg: `laeufe/vergleich01/G/qwen3.5/S
 | `stoppgrund` | Ollama meldet `stop` bei regulärem Ende und `length` am Tokenlimit. Fehlt die Angabe, bleibt sie unbekannt. |
 | `fehler` | Die Fehlermeldung, sonst `null` |
 | `sekunden` | Die Dauer laut Ollama, nach einem technischen Fehler `null` |
-| `leistung` | Einzelwerte zum Aufruf. Im Archiv fehlt dieser Abschnitt. |
+| `leistung` | Einzelwerte zum Aufruf |
 
-Die Messdatei enthält entweder einen Antworttext oder eine Fehlermeldung. Ein leeres Objekt `{}` belegt keinen Modellaufruf. Die Auswertung überspringt solche Dateien und nennt ihren Pfad.
+Die Messdatei enthält entweder einen Antworttext oder eine Fehlermeldung. Eine beschädigte Datei überspringt die Auswertung und nennt ihren Pfad.
 
-Mit `{"antwort": "{}"}` ist dagegen ein Aufruf belegt. Das Modell hat keinen der acht Schlüssel geliefert. Alle acht Felder zählen als technisch fehlend.
+Steht unter `antwort` der Text `{}`, hat das Modell keinen der acht Schlüssel geliefert. Alle acht Felder zählen als technisch fehlend.
 
-Frühere Laborläufe enthalten keinen Stoppgrund. Das Archiv nennt ihn `done_reason`. Bei einem Tokenabbruch bleibt der Text in der Messdatei erhalten. Die Auswertung zählt alle acht Felder als technisch fehlend.
+Bei einem Tokenabbruch bleibt der Text in der Messdatei erhalten. Die Auswertung zählt alle acht Felder als technisch fehlend.
 
-Bei neuen Läufen stammt die Dauer von Ollama. Im alten Archiv maß das aufrufende Programm die Zeit. Beim Vergleich von Laufzeiten ist dieser Unterschied wichtig.
+Die Dauer stammt von Ollama. In der ersten Versuchsreihe maß das aufrufende Programm die Zeit. Beim Vergleich mit dem Bericht in `ergebnisse/archiv900` ist dieser Unterschied wichtig.
 
 Die Referenzwerte kommen beim Messen nicht vor. Sie werden erst beim Auswerten gelesen.
 
 ## Einzelwerte unter `leistung`
 
-Die Felder stehen in der Dataclass `Leistung` in `messwerte.py`. `messen` trägt sie ein, `auswerten` liest sie. Für die Zeitblätter braucht eine Messung mindestens `beginn`, `ende`, `seiten`, `verbindungsversuche` und `bis_antwort_sekunden`. Alle anderen Werte dürfen fehlen.
+Die Felder stehen in der Dataclass `Leistung` in `messwerte.py`. `messen` trägt sie ein, `auswerten` liest sie. Jede Messdatei enthält alle Einträge. Unbekannte Werte stehen auf `null`.
 
 | Eintrag | Bedeutung |
 |---|---|
@@ -85,7 +84,7 @@ Die eigenen Dauern stammen aus einer monotonen Uhr. Nur das bisherige Feld `seku
 
 ## Zeitkennzahlen im Bericht
 
-Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf mit Leistungsdaten erscheint einmal in `Messzeiten`.
+Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf erscheint einmal in `Messzeiten`.
 
 - `inferenz_sekunden` ergibt sich aus `(total_duration - load_duration) / 1_000_000_000`. Fehlt eine Angabe, bleibt die Inferenzzeit leer.
 - `kontext_prozent` ist der Anteil der Eingabe- und Ausgabetokens am angeforderten Kontextfenster `anfrage.options.num_ctx`. Bereits wiederverwendete Tokens zählen zur Eingabe.

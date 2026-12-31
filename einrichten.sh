@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Richtet das Labor nach dem Herunterladen ein und prüft die Auswertung, falls das Archiv da ist.
+# Richtet das Labor nach dem Herunterladen ein und prüft die Auswertung.
 #
 # Start in Git Bash oder unter Linux:  bash einrichten.sh
 # Ein erneuter Start schadet nicht. Vorhandenes bleibt erhalten.
@@ -35,12 +35,6 @@ if [ ! -d "../../rechnungen_synthetisch" ]; then
     exit 1
 fi
 
-# 4. Auswertung mit dem Archiv prüfen ##archivdatentest werden langfirstig entfernt. bleiben solange die codebase gebaut wird
-# Das Archiv liegt nicht im Repository. Messen und Auswerten klappt auch ohne.
-# -f prüft, ob es die Datei gibt.
-if [ -d "../optimierung/messungen/haupt" ] && [ -f "ergebnisse/archiv/feldwerte.csv" ]; then
-    "$python_der_umgebung" pruefe_archiv.py
-else
-    echo "Das Archiv ist nicht vollständig vorhanden. Die Archivprüfung entfällt."
-fi
+# 4. Prüfen, ob alles zusammenspielt. Ollama wird dafür nicht gebraucht.
+"$python_der_umgebung" sonderfaelle.py
 echo "Das Labor ist eingerichtet. Zum Messen brauchst du noch Ollama und die Modelle aus katalog/modelle.json."

@@ -149,10 +149,8 @@ def bestimme_seitenklasse(seiten):
     return "über 10"
 
 
-def erstelle_zeitbericht(messzeiten) -> Zeitbericht | None:
-    """Erstellt die beiden Zeitblätter. Ohne Leistungsdaten, etwa im Archiv, entfallen sie."""
-    if not messzeiten:
-        return None
+def erstelle_zeitbericht(messzeiten):
+    """Erstellt die Tabellen für die Blätter Messzeiten und Zeitübersicht."""
     tabelle = pandas.DataFrame(messzeiten)
     return Zeitbericht(messzeiten=tabelle, uebersicht=erstelle_uebersicht(tabelle))
 

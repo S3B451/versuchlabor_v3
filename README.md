@@ -6,7 +6,7 @@ Fünf lokale Modelle lesen Rechnungen aus. Das Labor zeigt, welcher Prompt mit w
 
 Gebraucht werden Python 3.11 und der Ordner `../../rechnungen_synthetisch`. Er liegt außerhalb des Labors und wird nicht mit heruntergeladen.
 
-1. Im Ordner des Labors Git Bash öffnen und das Skript starten. Es legt die virtuelle Umgebung `.venv` an, installiert die Pakete und prüft die Auswertung, falls das [Archiv](#benötigte-ordner) vorhanden ist.
+1. Im Ordner des Labors Git Bash öffnen und das Skript starten. Es legt die virtuelle Umgebung `.venv` an, installiert die Pakete und prüft die Auswertung.
 
    ```bash
    bash einrichten.sh
@@ -31,11 +31,9 @@ Gebraucht werden Python 3.11 und der Ordner `../../rechnungen_synthetisch`. Er l
    python main.py
    ```
 
-Im Ordner `ergebnisse/<Name des Plans>` liegen die Diagramme und `auswertung.xlsx` mit Rangliste, Fehlern und allen Werten. Bei Läufen mit Leistungsdaten kommen zwei Zeitblätter hinzu.
+Im Ordner `ergebnisse/<Name des Plans>` liegen die Diagramme und `auswertung.xlsx` mit Rangliste, Fehlern, allen Werten und zwei Zeitblättern.
 
-**Archiv prüfen.** Für den Plan `archiv900` entfällt der Messschritt automatisch. Das Archiv bleibt auch dann unverändert, wenn eine Datei fehlt. Ollama wird dafür nicht gebraucht.
-
-**Eigene Läufe nur auswerten.** In [main.py](main.py) die Zeile `messen.ablauf.messe_modelle(plan)` auskommentieren. Dafür genügen die gespeicherten Messungen, die Belegliste und die Referenzwerte. Die PDFs werden nicht geöffnet.
+**Nur auswerten.** In [main.py](main.py) die Zeile `messen.ablauf.messe_modelle(plan)` auskommentieren. Dafür genügen die gespeicherten Messungen, die Belegliste und die Referenzwerte. Die PDFs werden nicht geöffnet.
 
 ## Neuen Plan anlegen
 
@@ -43,7 +41,6 @@ In `versuchsplan.py` einen vorhandenen Plan kopieren, umbenennen und anpassen. D
 
 - `"G"` nimmt Prompt und Schema aus `katalog/varianten/G`.
 - `"F_mit_B"` nimmt den Prompt aus F und das Schema aus B.
-- `messordner` bleibt `None`. Nur `archiv900` nennt dort einen eigenen Ordner.
 - Wer Prompt, Schema, Auflösung, Zeitlimit oder eine Modelleinstellung ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Auch ein bei Ollama aktualisiertes Modell stoppt den Lauf. Ein Update von Ollama selbst oder des Grafiktreibers bemerkt das Labor nicht.
 - Jedes Modell und jede Variante steht im Plan nur einmal. Für Wiederholungen bekommt jeder Durchgang einen eigenen Plannamen.
 
@@ -88,7 +85,7 @@ In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen d
 
 Ein technischer Fehler, ein Abbruch am Tokenlimit oder unbrauchbares JSON zählt als Fehlschlag. Fehlschläge, fehlende Pflichtschlüssel, Wartezeiten nach Verbindungsfehlern und fehlgeschlagenes Aufwärmen schließen den Aufruf aus den Zeitkennzahlen aus. Eine Antwort mit allen Schlüsseln kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.
 
-Ohne GPU-Aufzeichnung bleiben die Speicherwerte leer. Fehlt in einer Messdatei ein einzelner Messwert, bleibt nur dieser leer. Fehlt eine Pflichtangabe wie die Seitenzahl, zählt die Messung in der Rangliste, aber nicht in den Zeitblättern. Das Labor meldet, wie viele Messungen das betrifft. Ohne Leistungsdaten bleiben die drei bisherigen Excel-Blätter erhalten. Für neue Zeitblätter genügt es, einen Lauf mit vorhandenen Leistungsdaten erneut auszuwerten.
+Ohne GPU-Aufzeichnung bleiben die Speicherwerte leer.
 
 ## Grafikspeicher aufzeichnen
 
@@ -106,7 +103,7 @@ Ohne GPU-Aufzeichnung bleiben die Speicherwerte leer. Fehlt in einer Messdatei e
 ## Gut zu wissen
 
 - Ein Neustart überspringt jede vorhandene Messdatei, auch einen gespeicherten Fehler. Während des Schreibens endet der Dateiname auf `.json.tmp`. Nach einem Abbruch genügt ein Neustart, um diese Messung zu wiederholen.
-- Bei einer unlesbaren oder falsch aufgebauten Messdatei zeigt das Labor den Pfad und überspringt die Datei. Bei einem eigenen Lauf die Datei umbenennen und den Lauf erneut starten. Das Archiv bleibt unverändert.
+- Bei einer beschädigten Messdatei zeigt das Labor den Pfad und überspringt die Datei. Zum erneuten Messen die Datei umbenennen und den Lauf starten.
 - Bei fehlenden Messdateien erscheint ein Zwischenstand in Planreihenfolge. `gemessen` und `geplant` zeigen den Umfang je Variante. Ohne Messung bleibt die Quote offen.
 - Beim erneuten Auswerten entfernt das Labor für jede Variante im Plan ohne lesbare Messung das alte Diagramm `felder_<Variante>.png`. Fehlen alle Messungen, entfernt es auch `auswertung.xlsx` und `rangliste.png`. Bewahre eigene Kopien unter anderen Namen auf.
 - `messungen_komplett` zählt Modellaufrufe mit acht richtigen Feldern. Ein Beleg kann bei fünf Modellen bis zu fünfmal zählen.
@@ -121,7 +118,6 @@ Für ein Modell mit bekanntem Nachrichtenformat genügt ein Eintrag in [katalog/
 | `nachrichtenformat` | So erhält das Modell die Aufgabe |
 |---|---|
 | `standard` | Systemtext und Auftrag mit eingebettetem Schema |
-| `granite` | Wie `standard`. Nur bei Prompt A bleibt der englische Zusatz aus der ersten Versuchsreihe erhalten. |
 | `nuextract` | Vorlage und Anweisung als eigene Nachrichten. Nur dieses Format braucht `template.json` aus dem Ordner des Schemas. |
 
 Unabhängig davon legt `format` fest, was Ollama bei der Antwort erzwingt. `schema` gibt das vollständige Schema vor, `json` verlangt gültiges JSON.
@@ -129,12 +125,10 @@ Unabhängig davon legt `format` fest, was Ollama bei der Antwort erzwingt. `sche
 ## Prüfen, ob die Auswertung noch stimmt
 
 ```powershell
-python pruefe_archiv.py
+python sonderfaelle.py
 ```
 
-Zuerst prüft das Programm die Referenzdatei `ergebnisse/archiv/feldwerte.csv`. Jede im Plan `archiv900` erwartete Kombination aus Modell, Beleg, Variante und Feld muss genau einmal vorkommen. Bei fehlenden, zusätzlichen oder doppelten Einträgen zeigt das Programm Beispiele und stoppt.
-
-Danach beurteilt es die 900 Archivantworten neu und vergleicht alle 7.200 Urteile mit den früheren. Zum Schluss prüft es [Sonderfälle](sonderfaelle.py) wie doppelte Schlüssel, beschädigte Messdateien und veraltete Diagramme.
+Das Programm prüft an ausgewählten Fällen Schreibweisen, Feldurteile, Zeiten, Belegauswahl, den Stopp bei geänderten Bedingungen und beschädigte Messdateien. Stimmt etwas nicht, bricht es ab und zeigt die betroffene Zeile.
 
 Die Prüfung läuft ohne Ollama. Sie legt Testdateien in einem temporären Ordner an und entfernt ihn anschließend. Deine Messungen und Berichte bleiben unverändert.
 
@@ -160,6 +154,8 @@ Datumsangaben brauchen Tag, Monat und Jahr. Beispiele sind `8. Juli 2026`, `08.0
 
 ## Benötigte Ordner
 
-Das Labor liest `../optimierung/messungen/haupt` (Archivantworten) und `../../rechnungen_synthetisch` (Belege und Referenzwerte). Es ändert dort nichts. Die Archivprüfung braucht außerdem `ergebnisse/archiv/feldwerte.csv`. Das Archiv und diese Datei liegen nicht im Repository. Ohne sie entfallen nur die Archivprüfung und der Plan `archiv900`. Der Ordner `versuchslabor` wird zum Ausführen nicht gebraucht.
+Das Labor liest `../../rechnungen_synthetisch` (Belege und Referenzwerte) und ändert dort nichts. Der Ordner `versuchslabor` wird zum Ausführen nicht gebraucht.
+
+Der Bericht der ersten Versuchsreihe mit 900 Messungen liegt nur lokal in `ergebnisse/archiv900`. Das Labor kann ihn nicht mehr neu erstellen.
 
 Weitere Unterlagen: [Aufbau](SYSTEMATIK.md) · [Python-Leitfaden](../versuchslabor/python_coding_leitfaden_f_r_prototypen.md) · [Versuchsplan der ersten Reihe](../optimierung/Protokoll.md) · [Sonderfälle](../optimierung/fehler/Sonderfaelle.md)

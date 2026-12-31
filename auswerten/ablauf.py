@@ -20,11 +20,7 @@ def werte_messungen_aus(plan, ordner):
     bericht.entferne_berichte_ohne_messungen(plan, ordner, messungen)
     if not messungen:
         print(f"Im Lauf {plan.name} gibt es keine lesbaren Messdateien und damit keinen Bericht.")
-        if plan.messordner is None:
-            print("Prüfe den Messordner und starte main.py mit eingeschaltetem Schritt 1.")
-        else:
-            # Das Archiv misst niemand neu. Ohne lesbare Dateien hilft nur ein Blick in den Ordner.
-            print(f"Prüfe, ob die Archivdateien in {plan.messordner} liegen.")
+        print("Prüfe den Messordner und starte main.py mit eingeschaltetem Schritt 1.")
         return
 
     # 2. Die Antwort einmal prüfen und für beide Auswertungen verwenden
@@ -40,13 +36,10 @@ def werte_messungen_aus(plan, ordner):
         vergleiche_der_messung = vergleiche_felder(plan, messung, gelesene_antwort)
         # extend fügt jedes einzelne Feld als eigenen Eintrag an.
         vergleiche.extend(vergleiche_der_messung)
-        # Eine Zeitzeile je Aufruf. Im Archiv und bei lückenhaften Angaben gibt es keine.
-        if messung.leistung is not None:
-            speicherbelegung = grafikspeicher.bestimme_speicherbelegung(
-                gpu_proben, messung.leistung
-            )
-            messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort, speicherbelegung)
-            messzeiten.append(messzeit)
+        # Für die Zeiten genügt eine Zeile je Aufruf.
+        speicherbelegung = grafikspeicher.bestimme_speicherbelegung(gpu_proben, messung.leistung)
+        messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort, speicherbelegung)
+        messzeiten.append(messzeit)
 
     # 3. Treffer zählen und nur vollständige Läufe nach Leistung sortieren
     geplant_je_variante = len(plan.modelle) * len(belege)
@@ -94,14 +87,7 @@ def werte_messungen_aus(plan, ordner):
     # na_rep zeigt einen Strich, wenn die Quote oder die Dauer noch unbekannt ist.
     ausgabetext = rangliste.to_string(na_rep="–")
     print(ausgabetext)
-    # Im Archiv hat keine Messung Zeitdaten. Dann gibt es auch keine Zeitblätter zu erklären.
-    ohne_zeitdaten = len(messungen) - len(messzeiten)
-    if messzeiten and ohne_zeitdaten > 0:
-        print(
-            f"Bei {ohne_zeitdaten} von {len(messungen)} Messungen fehlen Zeitdaten. "
-            "Sie zählen in der Rangliste, aber nicht in den Zeitblättern."
-        )
-    melde_messfehler(plan, messungen)
+    melde_messfehler(messungen)
     print(f"Der Bericht liegt in {ordner}.")
 
 
@@ -171,13 +157,10 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
     return vergleiche
 
 
-def melde_messfehler(plan, messungen):
+def melde_messfehler(messungen):
     """Erklärt, wie sich gespeicherte technische Fehler prüfen lassen."""
     for messung in messungen:
         if messung.fehler is None:
             continue
         print(f"{messung.beleg}, {messung.modell}, Variante {messung.variante}: {messung.fehler}")
-        if plan.messordner is None:
-            print("Zum Wiederholen die Messdatei löschen und den Lauf erneut starten.")
-        else:
-            print("Der Fehler gehört zum Archiv. Die Originaldatei bleibt erhalten.")
+        print("Zum Wiederholen die Messdatei löschen und den Lauf erneut starten.")

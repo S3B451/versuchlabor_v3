@@ -29,7 +29,7 @@ def entferne_berichte_ohne_messungen(plan, ordner, messungen):
 
 
 def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
-    """Schreibt die Qualitätsauswertung und die verfügbaren Messzeiten in eine Arbeitsmappe."""
+    """Schreibt die Qualitätsauswertung und die Messzeiten in eine Arbeitsmappe."""
     # 1. Falsche Felder für das Fehlerblatt auswählen
     ist_richtig = tabelle["richtig"]
     # ~ kehrt in der ganzen Spalte True und False um.
@@ -53,22 +53,21 @@ def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
             excel_writer=excel, sheet_name="Fehler", index=False, autofilter=True
         )
         tabelle.to_excel(excel_writer=excel, sheet_name="Alle Werte", index=False, autofilter=True)
-        if zeitbericht is not None:
-            # freeze_panes hält die Kopfzeile und die ersten drei Spalten beim Scrollen fest.
-            zeitbericht.messzeiten.to_excel(
-                excel_writer=excel,
-                sheet_name="Messzeiten",
-                index=False,
-                autofilter=True,
-                freeze_panes=(1, 3),
-            )
-            zeitbericht.uebersicht.to_excel(
-                excel_writer=excel,
-                sheet_name="Zeitübersicht",
-                index=False,
-                autofilter=True,
-                freeze_panes=(1, 3),
-            )
+        # freeze_panes hält die Kopfzeile und die ersten drei Spalten beim Scrollen fest.
+        zeitbericht.messzeiten.to_excel(
+            excel_writer=excel,
+            sheet_name="Messzeiten",
+            index=False,
+            autofilter=True,
+            freeze_panes=(1, 3),
+        )
+        zeitbericht.uebersicht.to_excel(
+            excel_writer=excel,
+            sheet_name="Zeitübersicht",
+            index=False,
+            autofilter=True,
+            freeze_panes=(1, 3),
+        )
 
         # 3. Die Spaltenbreiten auf jedem Blatt anpassen
         # autofit passt die Spaltenbreite an den Inhalt an.

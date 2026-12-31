@@ -13,11 +13,6 @@ from messen import anfragebau, laufumgebung, ollama_aufruf, pdf_bilder
 
 def messe_modelle(plan):
     """Misst je Modell und Variante alle noch offenen Belege."""
-    # Ein eigener Messordner verweist auf Originaldaten. Auch Lücken bleiben dort unangetastet.
-    if plan.messordner is not None:
-        print(f"Das Archiv {plan.name} wird nur ausgewertet.")
-        return
-
     belege = belegauswahl.lege_belege_fest(plan)
     anfragen = anfragebau.erstelle_anfragen(plan)
     laufumgebung.pruefe_versuchsbedingungen(plan, belege, anfragen)

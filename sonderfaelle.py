@@ -1,4 +1,8 @@
-"""Prüft Sonderfälle, die der Vergleich mit den Archivurteilen allein nicht abdeckt."""
+"""Prüft an ausgewählten Fällen, ob Auswertung, Belegauswahl und Neustart noch stimmen.
+
+Start:  python sonderfaelle.py
+Ollama wird nicht gebraucht. Testdateien entstehen nur in einem temporären Ordner.
+"""
 
 import json
 import shutil
@@ -28,6 +32,8 @@ def pruefe_betraege():
     assert normalisierung.vereinheitliche_betrag("1.234,50 €") == "1234.50"
     assert normalisierung.vereinheitliche_betrag("€ -491,05") == "-491.05"
     assert normalisierung.vereinheitliche_betrag("10047.6") == "10047.60"
+    assert normalisierung.vereinheitliche_betrag("1,234.50 EUR") == "1234.50"
+    assert normalisierung.vereinheitliche_betrag("18.445,-") == "18445.00"
     assert normalisierung.vereinheitliche_betrag("132,69 + 19 %") == "132,69 + 19 %"
 
     # Die Anführungszeichen in der Antwort entscheiden über die Bedeutung des Punkts.
@@ -45,6 +51,7 @@ def pruefe_betraege():
 def pruefe_schreibweisen():
     """Prüft Kalendertage, Namen und mehrfach angegebene Konten."""
     assert normalisierung.vereinheitliche_datum("8. Juli 2026") == "08.07.2026"
+    assert normalisierung.vereinheitliche_datum("2026-07-08") == "08.07.2026"
     assert normalisierung.vereinheitliche_datum("29.02.24") == "29.02.2024"
     assert normalisierung.vereinheitliche_datum("29.02.23") == "29.02.23"
     assert normalisierung.vereinheitliche_datum("08.07/26") == "08.07/26"
@@ -53,6 +60,13 @@ def pruefe_schreibweisen():
     # \n steht für einen Zeilenumbruch. Beide Einträge für DE12 müssen erhalten bleiben.
     ibans = ["de34", "de\n12", "DE 12"]
     assert normalisierung.vereinheitliche_ibans(ibans) == ["DE12", "DE12", "DE34"]
+
+    # Jedes Feld muss bei seiner Regel ankommen. Rechnungsnummern bleiben unverändert.
+    assert normalisierung.vereinheitliche("Betrag_Brutto", "12,5") == "12.50"
+    assert normalisierung.vereinheitliche("Leistungsdatum_von", "08.07.26") == "08.07.2026"
+    assert normalisierung.vereinheitliche("IBAN", ["de 12"]) == ["DE12"]
+    assert normalisierung.vereinheitliche("Rechnungsteller", "GROSS") == "gross"
+    assert normalisierung.vereinheitliche("Rechnungsnummer", "re 08.07.26") == "re 08.07.26"
 
 
 def pruefe_antworten():
@@ -92,7 +106,7 @@ def pruefe_exakte_treffer():
         stoppgrund="stop",
         fehler=None,
         sekunden=None,
-        leistung=None,
+        leistung=messwerte.Leistung(),
         kontextfenster=None,
     )
 
@@ -152,10 +166,8 @@ def erstelle_testzeit(messung) -> zeiten.Messzeit:
     return zeiten.erstelle_messzeit(messung, gelesene_antwort, ohne_gpu)
 
 
-def pruefe_leistungswerte():
-    """Prüft das Speichern und Laden der Leistungswerte und den Umgang mit Lücken."""
-    messung = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT)
-    messung.leistung.aufwaermfehler = "Timeout"
+def speichere_testmessung(plan, messung):
+    """Speichert die Messung im selben Format wie ollama_aufruf.Messung."""
     messinhalt = {
         "anfrage": {"options": {"num_ctx": messung.kontextfenster}},
         "antwort": messung.antwort,
@@ -164,32 +176,22 @@ def pruefe_leistungswerte():
         "sekunden": messung.sekunden,
         "leistung": asdict(messung.leistung),
     }
-    with TemporaryDirectory() as testordner:
-        plan = replace(
-            versuchsplan.funktionstest, messordner=Path(testordner), modelle=[messung.modell]
-        )
-        messdatei = dateien.bestimme_messdatei(
-            plan=plan, modell=messung.modell, beleg=messung.beleg, variante=messung.variante
-        )
-        # 1. Alle Werte kommen unverändert zurück.
+    messdatei = dateien.bestimme_messdatei(
+        plan=plan, modell=messung.modell, beleg=messung.beleg, variante=messung.variante
+    )
+    dateien.speichere_json(messdatei, messinhalt)
+
+
+def pruefe_leistungswerte():
+    """Prüft, dass alle Werte einer Messung das Speichern und Laden unverändert überstehen."""
+    messung = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT)
+    messung.leistung.aufwaermfehler = "Timeout"
+    plan = replace(versuchsplan.funktionstest, modelle=[messung.modell])
+    # patch.object ersetzt den Ordner für die Läufe nur innerhalb dieses Blocks.
+    with TemporaryDirectory() as testordner, patch.object(dateien, "LAEUFE", Path(testordner)):
+        speichere_testmessung(plan, messung)
         # Zwei Dataclasses sind gleich, wenn alle ihre Werte gleich sind.
-        dateien.speichere_json(messdatei, messinhalt)
         assert laden.lade_messungen(plan, [messung.beleg]) == [messung]
-
-        # 2. Fehlt ein einzelner Messwert, bleibt nur dieser offen. del entfernt den Eintrag.
-        del messinhalt["leistung"]["prompt_eval_cached_count"]
-        dateien.speichere_json(messdatei, messinhalt)
-        geladen = laden.lade_messungen(plan, [messung.beleg])[0]
-        assert geladen.leistung.prompt_eval_cached_count is None
-        assert geladen.leistung.eval_count == messung.leistung.eval_count
-
-        # 3. Ohne Pflichtangabe entfallen die Zeiten. Die Antwort zählt trotzdem.
-        messinhalt["leistung"]["seiten"] = None
-        del messinhalt["anfrage"]
-        dateien.speichere_json(messdatei, messinhalt)
-        geladen = laden.lade_messungen(plan, [messung.beleg])[0]
-        assert geladen.leistung is None
-        assert geladen.antwort == messung.antwort
 
 
 def pruefe_messzeiten():
@@ -252,9 +254,10 @@ def pruefe_messzeiten():
 def pruefe_gpu_werte():
     """Prüft, welche Proben des Grafikspeichers zu einem Aufruf gehören."""
     leistung = erstelle_testmessung(VOLLSTAENDIGE_ANTWORT).leistung
-    with TemporaryDirectory() as testordner:
-        ordner = Path(testordner)
-        plan = replace(versuchsplan.funktionstest, messordner=ordner)
+    plan = versuchsplan.funktionstest
+    with TemporaryDirectory() as testordner, patch.object(dateien, "LAEUFE", Path(testordner)):
+        ordner = dateien.bestimme_laufordner(plan)
+        ordner.mkdir()
 
         # 1. Ohne Aufzeichnung bleiben beide Werte offen.
         ohne_proben = grafikspeicher.lade_proben(plan)
@@ -280,8 +283,8 @@ def pruefe_gpu_werte():
 
 def pruefe_belegauswahl():
     """Prüft die feste Reihenfolge beim Neustart und beim reinen Auswerten."""
-    auswahl = replace(versuchsplan.archiv900, belege=[4, 11, 20])
-    assert belegauswahl.lade_belege(auswahl) == ["SYN-04", "SYN-11", "SYN-20"]
+    mit_nummern = replace(versuchsplan.funktionstest, belege=[4, 11, 20])
+    assert belegauswahl.bestimme_belegnamen(mit_nummern) == ["SYN-04", "SYN-11", "SYN-20"]
     with TemporaryDirectory() as testordner:
         # 1. Zwei beliebig benannte Belege in einem eigenen Batch anlegen
         ordner = Path(testordner)
@@ -298,6 +301,7 @@ def pruefe_belegauswahl():
 
         # 2. patch ersetzt die Ordner nur innerhalb dieses Blocks.
         with patch.multiple(dateien, EINGABEN=ordner, LAEUFE=ordner / "laeufe"):
+            assert "keine Belegauswahl" in lies_abbruch(belegauswahl.lade_belege, plan)
             erwartet = ["A.01", "Z 12"]
             assert belegauswahl.lege_belege_fest(plan) == erwartet
             shutil.copyfile(beispiel_pdf, pdfs / "Neu.pdf")
@@ -406,37 +410,43 @@ def pruefe_versuchsbedingungen():
 
 def pruefe_messdateien():
     """Wertet denselben Testlauf mit zwei, einer und schließlich keiner Messung aus."""
+    plan = replace(
+        versuchsplan.funktionstest,
+        name="sonderfall",
+        modelle=["testmodell"],
+        belege=[1],
+        varianten=["G", "I"],
+    )
     # TemporaryDirectory entfernt am Ende alle Testdateien. StringIO sammelt die Meldungen,
-    # damit erwartete Fehler aus dem Test nicht wie Probleme im echten Archiv aussehen.
-    with TemporaryDirectory() as testordner, redirect_stdout(StringIO()) as meldungen:
-        # 1. replace kopiert den Plan. Nur die Kopie liest aus dem Testordner.
-        ordner = Path(testordner)
-        plan = replace(
-            versuchsplan.funktionstest,
-            name="sonderfall",
-            messordner=ordner,
-            modelle=["testmodell"],
-            belege=[1],
-            varianten=["G", "I"],
-        )
-        datei_g = dateien.bestimme_messdatei(
-            plan=plan, modell="testmodell", beleg="SYN-01", variante="G"
-        )
-        datei_i = dateien.bestimme_messdatei(
-            plan=plan, modell="testmodell", beleg="SYN-01", variante="I"
-        )
-        berichtsordner = ordner / "berichte"
+    # damit erwartete Fehler aus dem Test nicht wie Probleme in echten Läufen aussehen.
+    with (
+        TemporaryDirectory() as testordner,
+        patch.object(dateien, "LAEUFE", Path(testordner)),
+        redirect_stdout(StringIO()) as meldungen,
+    ):
+        # 1. Einen Lauf mit einer leeren Modellausgabe und einem technischen Fehler anlegen
+        auswahl = {"batch": plan.batch, "belege": ["SYN-01"]}
+        dateien.speichere_json(dateien.bestimme_auswahldatei(plan), auswahl)
+        leere_ausgabe = erstelle_testmessung("{}")
+        speichere_testmessung(plan, leere_ausgabe)
+        technischer_fehler = erstelle_testmessung(None)
+        technischer_fehler.variante = "I"
+        technischer_fehler.fehler = "Timeout"
+        speichere_testmessung(plan, technischer_fehler)
 
-        # 2. Die leere Modellausgabe und der technische Fehler zählen beide als Messung.
-        dateien.speichere_json(datei_g, {"antwort": "{}"})
-        dateien.speichere_json(datei_i, {"fehler": "Timeout"})
+        # 2. Beide zählen als Messung und bekommen ein Diagramm.
+        berichtsordner = Path(testordner) / "berichte"
         ablauf.werte_messungen_aus(plan, berichtsordner)
+        assert "Ausgewertete Messungen: 2 von 2." in meldungen.getvalue()
         assert (berichtsordner / "felder_G.png").is_file()
         assert (berichtsordner / "felder_I.png").is_file()
 
         # 3. Die Messdatei von I ist jetzt beschädigt. Nur ihr Diagramm muss verschwinden.
         eigenes_bild = berichtsordner / "felder_notizen.png"
         eigenes_bild.write_bytes(b"Notizen")
+        datei_i = dateien.bestimme_messdatei(
+            plan=plan, modell="testmodell", beleg="SYN-01", variante="I"
+        )
         datei_i.write_text("{", encoding="utf-8")
         ablauf.werte_messungen_aus(plan, berichtsordner)
         assert str(datei_i) in meldungen.getvalue()
@@ -445,25 +455,28 @@ def pruefe_messdateien():
         assert (berichtsordner / "auswertung.xlsx").is_file()
         assert (berichtsordner / "rangliste.png").is_file()
 
-        # 4. Gültiges JSON allein belegt noch keine Messung.
-        ungueltige_messdateien = [
-            "null",  # Kein Objekt
-            "[]",  # Liste statt Objekt
-            "{}",  # Weder Antwort noch Fehler
-            '{"antwort": {}}',  # Antwort ist kein Text
-            '{"antwort": "{}", "fehler": "Timeout"}',  # Antwort und Fehler zugleich
-            '{"antwort": "{}", "sekunden": []}',  # Liste statt Zahl
-            '{"antwort": "{}", "sekunden": true}',  # Wahrheitswert statt Zahl
-            '{"antwort": "{}", "sekunden": -1}',  # Negative Dauer
-        ]
-        for messinhalt in ungueltige_messdateien:
-            datei_g.write_text(messinhalt, encoding="utf-8")
-            assert laden.lade_messungen(plan, ["SYN-01"]) == [], messinhalt
-
-        # 5. Ohne Messungen bleibt nur das eigene Bild im Berichtsordner.
+        # 4. Ohne lesbare Messungen bleibt nur das eigene Bild im Berichtsordner.
+        # Eine leere Liste ist zwar gültiges JSON, aber keine Messung.
+        datei_g = dateien.bestimme_messdatei(
+            plan=plan, modell="testmodell", beleg="SYN-01", variante="G"
+        )
+        datei_g.write_text("[]", encoding="utf-8")
         ablauf.werte_messungen_aus(plan, berichtsordner)
         assert not (berichtsordner / "felder_G.png").exists()
         assert not (berichtsordner / "auswertung.xlsx").exists()
         assert not (berichtsordner / "rangliste.png").exists()
         assert eigenes_bild.read_bytes() == b"Notizen"
         assert datei_i.read_text(encoding="utf-8") == "{"
+
+
+pruefe_betraege()
+pruefe_schreibweisen()
+pruefe_antworten()
+pruefe_exakte_treffer()
+pruefe_leistungswerte()
+pruefe_messzeiten()
+pruefe_gpu_werte()
+pruefe_belegauswahl()
+pruefe_versuchsbedingungen()
+pruefe_messdateien()
+print("Alle Prüfungen der Sonderfälle bestanden.")

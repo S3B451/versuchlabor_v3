@@ -29,14 +29,11 @@ def lege_belege_fest(plan) -> list[str]:
 
 def lade_belege(plan) -> list[str]:
     """Liefert die Beleg-IDs für die Auswertung. Die PDFs bleiben ungeöffnet."""
-    if dateien.bestimme_auswahldatei(plan).is_file():
-        return lade_auswahl(plan)
-    # Das Archiv und frühere Läufe haben keine Auswahldatei. Ihre Belege stehen im Plan.
-    if plan.belege is not None:
-        return bestimme_belegnamen(plan)
-    sys.exit(
-        f"Für den Lauf {plan.name} gibt es noch keine Belegauswahl. Starte zuerst die Messung."
-    )
+    if not dateien.bestimme_auswahldatei(plan).is_file():
+        sys.exit(
+            f"Für den Lauf {plan.name} gibt es noch keine Belegauswahl. Starte zuerst die Messung."
+        )
+    return lade_auswahl(plan)
 
 
 def lade_auswahl(plan) -> list[str]:

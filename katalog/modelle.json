@@ -50,7 +50,7 @@
   },
   "granite-vision": {
     "model": "granite-vision-5.0:4b-q4_K_M",
-    "nachrichtenformat": "granite",
+    "nachrichtenformat": "standard",
     "format": "json",
     "think": null,
     "options": {

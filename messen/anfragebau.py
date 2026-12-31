@@ -23,8 +23,6 @@ class Modelleinstellungen:
 
 @dataclass
 class Bausteine:
-    # Aus dieser Variante stammen Systemtext und Prompt.
-    prompt_variante: str
     systemtext: str
     prompt: str
     schema: dict
@@ -51,8 +49,6 @@ def erstelle_anfrage(modell, variante):
     # 2. Nachrichten im Format des Modells zusammenstellen
     if einstellungen.nachrichtenformat == "nuextract":
         nachrichten = erstelle_nuextract_nachrichten(bausteine)
-    elif einstellungen.nachrichtenformat == "granite" and bausteine.prompt_variante == "A":
-        nachrichten = erstelle_granite_nachrichten(bausteine)
     else:
         nachrichten = erstelle_nachrichten(bausteine)
 
@@ -106,7 +102,6 @@ def lade_variante(variante):
     # 3. Schema laden und den Pfad zur zugehörigen Vorlage merken
     schema = dateien.lade_json(schema_ordner / "schema.json")
     return Bausteine(
-        prompt_variante=prompt_variante,
         systemtext=systemtext,
         prompt=prompt,
         schema=schema,
@@ -121,24 +116,6 @@ def erstelle_nachrichten(bausteine):
         f"{bausteine.prompt}\n"
         f"JSON Schema\n{schematext}\n"
         "Gib ausschließlich das ausgefüllte Objekt zurück."
-    )
-    return [
-        {"role": "system", "content": bausteine.systemtext},
-        {"role": "user", "content": auftrag},
-    ]
-
-
-def erstelle_granite_nachrichten(bausteine):
-    """Ergänzt für Granite einen englischen Zusatz.
-
-    So lief Variante A in der ersten Versuchsreihe. Deshalb bleibt sie damit vergleichbar.
-    """
-    schematext = verdichte_json(bausteine.schema)
-    auftrag = (
-        f"{bausteine.prompt}\n"
-        "Extract structured data from this document.\n"
-        f"JSON Schema:\n{schematext}\n"
-        "Return an instance with extracted values only."
     )
     return [
         {"role": "system", "content": bausteine.systemtext},
