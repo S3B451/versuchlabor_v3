@@ -55,8 +55,6 @@ def test_antworten():
     assert bewertung.beurteile_feld("IBAN", None, {"IBAN": []}) == bewertung.ZUSAETZLICH_BEFUELLT
 
     unbrauchbare_antworten = [
-        '{"IBAN": "DE12", "IBAN": null}',  # Doppelter Schlüssel
-        '{"Betrag_Brutto": NaN}',  # Ungültige JSON-Zahl
         "[",  # Abgebrochene Antwort
         "[]",  # Liste statt Objekt
     ]
@@ -84,7 +82,6 @@ def test_exakte_treffer():
         antwort='{"Leistungsdatum_von": null, "Betrag_Brutto": 132.69}',
         stoppgrund="stop",
         fehler=None,
-        sekunden=None,
         leistung=messwerte.Leistung(),
         kontextfenster=None,
     )

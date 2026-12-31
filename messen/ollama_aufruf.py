@@ -12,6 +12,7 @@ import messwerte
 
 ADRESSE = "http://127.0.0.1:11434"
 MODELL_GELADEN_HALTEN = "10m"
+WARTEZEIT_SEKUNDEN = 30
 
 
 # @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
@@ -23,7 +24,6 @@ class Messung:
     # Ollama meldet bei regulärem Ende "stop" und am Tokenlimit "length".
     stoppgrund: str | None
     fehler: str | None
-    sekunden: float | None
     leistung: messwerte.Leistung
 
 
@@ -46,8 +46,6 @@ def befrage_modell(plan, anfrage, bilder):
     with closing(verbindung):
         while ollama_antwort is None and fehler is None:
             leistung.verbindungsversuche += 1
-            # perf_counter ist eine Stoppuhr. Sie läuft unabhängig von der Uhrzeit des Rechners.
-            start = time.perf_counter()
             try:
                 # chat wartet, bis die Antwort vollständig ist oder das Zeitlimit abläuft.
                 ollama_antwort = verbindung.chat(
@@ -66,12 +64,9 @@ def befrage_modell(plan, anfrage, bilder):
             # Ollama ist nicht da: warten und noch einmal versuchen.
             except (ConnectionError, httpx.TransportError):
                 print(
-                    "Ollama ist nicht erreichbar. "
-                    f"Neuer Versuch in {plan.wartezeit_sekunden} Sekunden."
+                    f"Ollama ist nicht erreichbar. Neuer Versuch in {WARTEZEIT_SEKUNDEN} Sekunden."
                 )
-                time.sleep(plan.wartezeit_sekunden)
-            # Jeder Versuch überschreibt diesen Wert. Am Ende bleibt die Dauer des letzten stehen.
-            leistung.aufruf_sekunden = time.perf_counter() - start
+                time.sleep(WARTEZEIT_SEKUNDEN)
 
     # 4. Bei einem Fehler gibt es weder eine Antwort noch Angaben von Ollama
     if fehler is not None:
@@ -80,7 +75,6 @@ def befrage_modell(plan, anfrage, bilder):
             antwort=None,
             stoppgrund=None,
             fehler=fehler,
-            sekunden=None,
             leistung=leistung,
         )
 
@@ -92,17 +86,11 @@ def befrage_modell(plan, anfrage, bilder):
     leistung.prompt_eval_count = ollama_antwort.prompt_eval_count
     leistung.eval_count = ollama_antwort.eval_count
 
-    # Die Rangliste nutzt weiterhin die gerundete Gesamtdauer in Sekunden.
-    sekunden_gerundet = None
-    if leistung.total_duration is not None:
-        sekunden = leistung.total_duration / messwerte.NANOSEKUNDEN_JE_SEKUNDE
-        sekunden_gerundet = round(sekunden, ndigits=1)
     return Messung(
         anfrage=anfrage,
         antwort=ollama_antwort.message.content,
         stoppgrund=ollama_antwort.done_reason,
         fehler=None,
-        sekunden=sekunden_gerundet,
         leistung=leistung,
     )
 

@@ -26,7 +26,6 @@ class Versuchsplan:
     belege: list[int] | list[str] | None
     aufloesung_dpi: int
     zeitlimit_sekunden: int
-    wartezeit_sekunden: int
 
 
 # range zählt von 1 bis 20, denn die obere Grenze gehört nicht dazu. list macht daraus eine Liste.
@@ -42,7 +41,6 @@ vergleich01 = Versuchsplan(
     belege=[4, 11, 20],
     aufloesung_dpi=170,
     zeitlimit_sekunden=900,
-    wartezeit_sekunden=30,
 )
 
 # Liegt es am Prompt oder am Schema?
@@ -54,7 +52,6 @@ kreuz01 = Versuchsplan(
     belege=ALLE_BELEGE,
     aufloesung_dpi=170,
     zeitlimit_sekunden=900,
-    wartezeit_sekunden=30,
 )
 
 # Eine einzige Messung, um zu sehen, ob alles läuft
@@ -66,5 +63,4 @@ funktionstest = Versuchsplan(
     belege=[1],
     aufloesung_dpi=170,
     zeitlimit_sekunden=900,
-    wartezeit_sekunden=30,
 )

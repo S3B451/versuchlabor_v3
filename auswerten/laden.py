@@ -17,14 +17,13 @@ class GespeicherteMessung:
     antwort: str | None
     stoppgrund: str | None
     fehler: str | None
-    sekunden: float | None
     leistung: messwerte.Leistung
     # None bedeutet: Im Modellkatalog stand dazu keine Angabe.
     kontextfenster: int | None
 
 
 def lade_messungen(plan, belege):
-    """Lädt die vorhandenen, lesbaren Messungen in der Reihenfolge des Plans."""
+    """Lädt die vorhandenen Messungen in der Reihenfolge des Plans."""
     messungen = []
     for modell in plan.modelle:
         for beleg in belege:
@@ -37,21 +36,13 @@ def lade_messungen(plan, belege):
 
 def lade_messung(plan, modell, beleg, variante) -> GespeicherteMessung | None:
     """Lädt einen Modellaufruf. Auch ein gespeicherter Fehler ist eine Messung."""
-    # 1. Nur abgeschlossene Dateien lesen
     messdatei = dateien.bestimme_messdatei(
         plan=plan, modell=modell, beleg=beleg, variante=variante
     )
     if not messdatei.exists():
         return None
 
-    # 2. Eine beschädigte Messdatei melden. Den Antworttext des Modells beurteilt bewertung.py.
-    messinhalt = dateien.lade_messinhalt(messdatei)
-    if messinhalt is None:
-        print(f"Die Messdatei {messdatei} ist beschädigt. Sie zählt nicht.")
-        print("Zum erneuten Messen die beschädigte Datei umbenennen und den Lauf starten.")
-        return None
-
-    # 3. Die Angaben aus dem Plan und der Messdatei zusammenführen
+    messinhalt = dateien.lade_json(messdatei)
     # Es gilt das Kontextfenster beim Aufruf, auch wenn sich der Katalog später ändert.
     optionen = messinhalt["anfrage"]["options"]
     return GespeicherteMessung(
@@ -61,7 +52,6 @@ def lade_messung(plan, modell, beleg, variante) -> GespeicherteMessung | None:
         antwort=messinhalt["antwort"],
         stoppgrund=messinhalt["stoppgrund"],
         fehler=messinhalt["fehler"],
-        sekunden=messinhalt["sekunden"],
         leistung=lies_leistung(messinhalt["leistung"]),
         # get liefert None, wenn der Modellkatalog kein Kontextfenster vorgab.
         kontextfenster=optionen.get("num_ctx"),
@@ -71,13 +61,9 @@ def lade_messung(plan, modell, beleg, variante) -> GespeicherteMessung | None:
 def lies_leistung(angaben):
     """Überträgt die gespeicherten Leistungswerte in die Dataclass."""
     return messwerte.Leistung(
-        beginn=angaben["beginn"],
-        ende=angaben["ende"],
         seiten=angaben["seiten"],
-        aufwaermfehler=angaben["aufwaermfehler"],
         verbindungsversuche=angaben["verbindungsversuche"],
         pdf_sekunden=angaben["pdf_sekunden"],
-        aufruf_sekunden=angaben["aufruf_sekunden"],
         bis_antwort_sekunden=angaben["bis_antwort_sekunden"],
         total_duration=angaben["total_duration"],
         load_duration=angaben["load_duration"],

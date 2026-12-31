@@ -14,13 +14,9 @@ VOLLSTAENDIGE_ANTWORT = json.dumps(dict.fromkeys(bewertung.FELDER))
 def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
     """Simuliert einen ungestörten Aufruf für drei Seiten, der zwei Sekunden dauert."""
     leistung = messwerte.Leistung(
-        beginn="2026-12-31T12:00:00+01:00",
-        ende="2026-12-31T12:00:02+01:00",
         seiten=3,
-        aufwaermfehler=None,
         verbindungsversuche=1,
         pdf_sekunden=0.3,
-        aufruf_sekunden=1.6,
         bis_antwort_sekunden=2,
         total_duration=1_500_000_000,
         load_duration=500_000_000,
@@ -36,7 +32,6 @@ def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
         antwort=antwort,
         stoppgrund="stop",
         fehler=None,
-        sekunden=1.5,
         leistung=leistung,
         kontextfenster=1000,
     )
@@ -49,7 +44,6 @@ def speichere_testmessung(plan, messung):
         "antwort": messung.antwort,
         "stoppgrund": messung.stoppgrund,
         "fehler": messung.fehler,
-        "sekunden": messung.sekunden,
         "leistung": asdict(messung.leistung),
     }
     messdatei = dateien.bestimme_messdatei(

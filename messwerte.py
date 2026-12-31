@@ -8,17 +8,13 @@ TOKENLIMIT = "length"
 
 
 # @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
-# slots=True erlaubt nur diese Namen. Ein Tippfehler wie leistung.begin bricht sofort ab.
+# slots=True erlaubt nur diese Namen. Ein Tippfehler wie leistung.seite bricht sofort ab.
 # Zu Beginn ist noch nichts gemessen. Deshalb haben hier alle Felder einen Standardwert.
 @dataclass(slots=True)
 class Leistung:
-    beginn: str | None = None
-    ende: str | None = None
     seiten: int | None = None
-    aufwaermfehler: str | None = None
     verbindungsversuche: int = 0
     pdf_sekunden: float | None = None
-    aufruf_sekunden: float | None = None
     bis_antwort_sekunden: float | None = None
     # Ab hier stehen die Angaben von Ollama. Die vier Dauern sind Nanosekunden.
     total_duration: int | None = None

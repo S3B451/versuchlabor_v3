@@ -52,18 +52,6 @@ def lade_json(pfad):
     return json.loads(text)
 
 
-def lade_messinhalt(messdatei) -> dict | None:
-    """Liest eine Messdatei. Ist sie beschädigt, kommt None zurück."""
-    try:
-        messinhalt = lade_json(messdatei)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return None
-    # Auch null und [] sind gültiges JSON. Nur ein Objekt hat benannte Einträge.
-    if not isinstance(messinhalt, dict):
-        return None
-    return messinhalt
-
-
 def speichere_json(pfad, inhalt):
     # mkdir legt den Ordner an, falls es ihn noch nicht gibt.
     pfad.parent.mkdir(parents=True, exist_ok=True)

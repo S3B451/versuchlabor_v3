@@ -7,63 +7,42 @@ import pytest
 import dateien
 import versuchsplan
 from auswerten import ablauf
-from messen import anfragebau, laufumgebung
+from messen import anfragebau, laufumgebung, ollama_aufruf
 from tests import testhilfen
 
 
 # pytest erkennt tmp_path, monkeypatch und capsys am Namen und übergibt sie selbst.
 # tmp_path ist ein leerer Testordner. monkeypatch ersetzt Werte bis zum Ende des Tests.
 # capsys sammelt alles, was print ausgibt.
-def test_versuchsbedingungen(tmp_path, monkeypatch, capsys):
+def test_versuchsbedingungen(tmp_path, monkeypatch):
     """Prüft, dass ein Lauf nur unter unveränderten Bedingungen weitergeht."""
+    # 1. Den ersten Start nachstellen
     monkeypatch.setattr(dateien, "LAEUFE", tmp_path)
+    # Statt Ollama zu fragen, liefert die ersetzte Funktion eine feste Version.
+    # lambda ist eine Funktion in einer Zeile.
+    monkeypatch.setattr(ollama_aufruf, "lies_ollama_version", lambda: "1.0")
     plan = versuchsplan.funktionstest
-
-    # 1. Beim ersten Start gibt es nichts zu vergleichen. Ein Abbruch ließe den Test scheitern.
-    vergleiche_bedingungen(plan)
-
-    # 2. Ein begonnener Lauf mit einer Messung darf unverändert weitergehen.
-    umgebung = {
-        "aufloesung_dpi": plan.aufloesung_dpi,
-        "zeitlimit_sekunden": plan.zeitlimit_sekunden,
-    }
-    dateien.speichere_json(dateien.bestimme_umgebungsdatei(plan), umgebung)
-    messdatei = dateien.bestimme_messdatei(
-        plan=plan, modell="qwen3.5", beleg="SYN-01", variante="G"
-    )
-    messinhalt = {"anfrage": anfragebau.erstelle_anfrage("qwen3.5", "G")}
-    dateien.speichere_json(messdatei, messinhalt)
-    vergleiche_bedingungen(plan)
-
-    # 3. Auflösung und Zeitlimit müssen gleich bleiben.
-    # raises besteht nur, wenn der Block mit dem genannten Fehler endet. sys.exit löst
-    # SystemExit aus. readouterr liefert die Meldungen seit dem letzten Aufruf.
-    with pytest.raises(SystemExit):
-        vergleiche_bedingungen(replace(plan, aufloesung_dpi=300))
-    assert "jetzt 300 DPI" in capsys.readouterr().out
-    with pytest.raises(SystemExit):
-        vergleiche_bedingungen(replace(plan, zeitlimit_sekunden=60))
-    assert "jetzt 60 s" in capsys.readouterr().out
-
-    # 4. Ein geänderter Prompt stoppt den Lauf, eine beschädigte Messdatei nicht.
-    messinhalt["anfrage"] = "Anfrage mit altem Prompt"
-    dateien.speichere_json(messdatei, messinhalt)
-    with pytest.raises(SystemExit):
-        vergleiche_bedingungen(plan)
-    assert "qwen3.5, Variante G" in capsys.readouterr().out
-    messdatei.write_text("{", encoding="utf-8")
-    vergleiche_bedingungen(plan)
-
-
-def vergleiche_bedingungen(plan):
-    """Vergleicht den Plan mit dem begonnenen Lauf, wie es messe_modelle beim Start tut."""
     anfragen = anfragebau.erstelle_anfragen(plan)
-    laufumgebung.pruefe_versuchsbedingungen(plan, ["SYN-01"], anfragen)
+    laufumgebung.speichere_umgebung(plan, anfragen)
+
+    # 2. Unverändert darf der Lauf weitergehen. Ein Abbruch ließe den Test scheitern.
+    laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
+
+    # 3. Andere Bedingungen stoppen den Lauf.
+    # raises besteht nur, wenn der Block mit dem genannten Fehler endet. sys.exit löst
+    # SystemExit aus. match sucht den Text in der Fehlermeldung.
+    with pytest.raises(SystemExit, match="Auflösung"):
+        laufumgebung.pruefe_versuchsbedingungen(replace(plan, aufloesung_dpi=300), anfragen)
+    with pytest.raises(SystemExit, match="Zeitlimit"):
+        laufumgebung.pruefe_versuchsbedingungen(replace(plan, zeitlimit_sekunden=60), anfragen)
+    anfragen[("qwen3.5", "G")]["messages"][0]["content"] = "Geänderter Systemtext"
+    with pytest.raises(SystemExit, match="Prompt"):
+        laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
 
 
 def test_auswertung(tmp_path, monkeypatch, capsys):
     """Wertet einen kleinen Lauf aus, vom Laden bis zu Excel und Diagrammen."""
-    # 1. Eine leere Modellausgabe, ein technischer Fehler und eine beschädigte Messdatei
+    # 1. Eine leere Modellausgabe und ein technischer Fehler. Die Messung von F fehlt noch.
     monkeypatch.setattr(dateien, "LAEUFE", tmp_path / "laeufe")
     plan = replace(versuchsplan.funktionstest, modelle=["testmodell"], varianten=["G", "I", "F"])
     auswahl = {"batch": plan.batch, "belege": ["SYN-01"]}
@@ -74,19 +53,12 @@ def test_auswertung(tmp_path, monkeypatch, capsys):
     technischer_fehler.variante = "I"
     technischer_fehler.fehler = "Timeout"
     testhilfen.speichere_testmessung(plan, technischer_fehler)
-    beschaedigte_datei = dateien.bestimme_messdatei(
-        plan=plan, modell="testmodell", beleg="SYN-01", variante="F"
-    )
-    beschaedigte_datei.parent.mkdir(parents=True)
-    beschaedigte_datei.write_text("{", encoding="utf-8")
 
-    # 2. Die ersten beiden zählen als Messung. Die beschädigte Datei wird gemeldet.
+    # 2. Beide zählen als Messung.
     ablauf.werte_messungen_aus(plan, tmp_path / "berichte")
-    meldungen = capsys.readouterr().out
-    assert "Ausgewertete Messungen: 2 von 3." in meldungen
-    assert str(beschaedigte_datei) in meldungen
+    assert "Ausgewertete Messungen: 2 von 3." in capsys.readouterr().out
 
-    # 3. Der Bericht ist vollständig. Ohne lesbare Messung gibt es kein Diagramm.
+    # 3. Der Bericht ist vollständig. Ohne Messung gibt es kein Diagramm.
     berichte = []
     for pfad in sorted((tmp_path / "berichte").iterdir()):
         berichte.append(pfad.name)

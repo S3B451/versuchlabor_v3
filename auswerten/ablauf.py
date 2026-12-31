@@ -6,7 +6,7 @@ from decimal import Decimal
 import pandas
 
 import belegauswahl
-from auswerten import bericht, bewertung, grafikspeicher, laden, zaehlung, zeiten
+from auswerten import bericht, bewertung, laden, zaehlung, zeiten
 
 
 def werte_messungen_aus(plan, ordner):
@@ -16,15 +16,12 @@ def werte_messungen_aus(plan, ordner):
     # 1. Gespeicherte Messungen laden
     belege = belegauswahl.lade_belege(plan)
     messungen = laden.lade_messungen(plan, belege)
-    # Zu gelöschten Messungen soll kein alter Bericht im Ordner liegen bleiben.
-    bericht.entferne_berichte_ohne_messungen(plan, ordner, messungen)
     if not messungen:
-        print(f"Im Lauf {plan.name} gibt es keine lesbaren Messdateien und damit keinen Bericht.")
-        print("Prüfe den Messordner und starte main.py mit eingeschaltetem Schritt 1.")
+        print(f"Im Lauf {plan.name} gibt es noch keine Messungen und damit keinen Bericht.")
+        print("Starte main.py mit eingeschaltetem Schritt 1.")
         return
 
     # 2. Die Antwort einmal prüfen und für beide Auswertungen verwenden
-    gpu_proben = grafikspeicher.lade_proben(plan)
     vergleiche = []
     messzeiten = []
     for messung in messungen:
@@ -37,8 +34,7 @@ def werte_messungen_aus(plan, ordner):
         # extend fügt jedes einzelne Feld als eigenen Eintrag an.
         vergleiche.extend(vergleiche_der_messung)
         # Für die Zeiten genügt eine Zeile je Aufruf.
-        speicherbelegung = grafikspeicher.bestimme_speicherbelegung(gpu_proben, messung.leistung)
-        messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort, speicherbelegung)
+        messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort)
         messzeiten.append(messzeit)
 
     # 3. Treffer zählen und nur vollständige Läufe nach Leistung sortieren
@@ -151,7 +147,7 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
             ursache=ursache,
             richtig=richtig,
             exakt=exakt,
-            sekunden=messung.sekunden,
+            sekunden=zeiten.berechne_sekunden(messung.leistung.total_duration),
         )
         vergleiche.append(vergleich)
     return vergleiche

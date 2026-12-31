@@ -12,7 +12,6 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | Datei | Aufgabe | Bibliothek |
 |---|---|---|
 | **[main.py](main.py)** | **Startpunkt**: erst messen, dann auswerten | |
-| [grafikspeicher.ps1](grafikspeicher.ps1) | Zeichnet im zweiten PowerShell-Fenster die Speicherbelegung von GPU 0 auf | `nvidia-smi` |
 | [einrichten.sh](einrichten.sh) | Legt nach dem Herunterladen `.venv` an, installiert die Pakete und startet die Tests | |
 | [.gitattributes](.gitattributes) | Sorgt dafür, dass `einrichten.sh` auch unter Windows lauffähig ausgecheckt wird | |
 | [versuchsplan.py](versuchsplan.py) | Legt fest, was getestet wird | |
@@ -28,13 +27,12 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | **[auswerten/ablauf.py](auswerten/ablauf.py)** | **Schritt 2**: vergleicht die Messungen mit den Referenzwerten | `pandas` |
 | [auswerten/laden.py](auswerten/laden.py) | Lädt Messungen und Referenzwerte | |
 | [auswerten/normalisierung.py](auswerten/normalisierung.py) | Gleicht Schreibweisen an | `datetime`, `decimal`, `re`, `unicodedata` |
-| [auswerten/bewertung.py](auswerten/bewertung.py) | Liest die Modellantwort und beurteilt jedes Feld | `json`, `decimal`, `functools` |
+| [auswerten/bewertung.py](auswerten/bewertung.py) | Liest die Modellantwort und beurteilt jedes Feld | `json`, `decimal` |
 | [auswerten/zaehlung.py](auswerten/zaehlung.py) | Zählt Treffer und sortiert vollständige Läufe | `pandas` |
-| [auswerten/grafikspeicher.py](auswerten/grafikspeicher.py) | Lädt die Aufzeichnungen von `grafikspeicher.ps1` und ordnet sie den Aufrufen zu | `datetime`, `pandas` |
 | [auswerten/zeiten.py](auswerten/zeiten.py) | Erstellt Messzeiten und Zeitübersicht | `pandas` |
-| [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Excel-Datei und Diagramme und entfernt frühere Berichte, zu denen keine Messungen mehr vorliegen | `pandas`, `seaborn`, `matplotlib`, `xlsxwriter` |
+| [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Excel-Datei und Diagramme | `pandas`, `seaborn`, `matplotlib`, `xlsxwriter` |
 | [tests/test_bewertung.py](tests/test_bewertung.py) | Prüft Beträge, Schreibweisen, Feldurteile und exakte Treffer | |
-| [tests/test_messwerte.py](tests/test_messwerte.py) | Prüft Leistungswerte, Zeitkennzahlen und Grafikspeicher | `pytest` |
+| [tests/test_messwerte.py](tests/test_messwerte.py) | Prüft Leistungswerte und Zeitkennzahlen | `pytest` |
 | [tests/test_ablauf.py](tests/test_ablauf.py) | Prüft den Stopp bei geänderten Bedingungen und eine kleine Auswertung mit Bericht | `pytest` |
 | [tests/testhilfen.py](tests/testhilfen.py) | Stellt den Tests eine Beispielmessung bereit | |
 | [pytest.ini](pytest.ini) | Sorgt dafür, dass die Tests die Dateien im Hauptordner finden | `pytest` |
@@ -57,16 +55,15 @@ Der Pfad nennt Lauf, Variante, Modell und Beleg: `laeufe/vergleich01/G/qwen3.5/S
 | `antwort` | Der Text des Modells, nach einem technischen Fehler `null` |
 | `stoppgrund` | Ollama meldet `stop` bei regulärem Ende und `length` am Tokenlimit. Fehlt die Angabe, bleibt sie unbekannt. |
 | `fehler` | Die Fehlermeldung, sonst `null` |
-| `sekunden` | Die Dauer laut Ollama, nach einem technischen Fehler `null` |
 | `leistung` | Einzelwerte zum Aufruf |
 
-Die Messdatei enthält entweder einen Antworttext oder eine Fehlermeldung. Eine beschädigte Datei überspringt die Auswertung und nennt ihren Pfad.
+Die Messdatei enthält entweder einen Antworttext oder eine Fehlermeldung.
 
 Steht unter `antwort` der Text `{}`, hat das Modell keinen der acht Schlüssel geliefert. Alle acht Felder zählen als technisch fehlend.
 
 Bei einem Tokenabbruch bleibt der Text in der Messdatei erhalten. Die Auswertung zählt alle acht Felder als technisch fehlend.
 
-Die Dauer stammt von Ollama. In der ersten Versuchsreihe maß das aufrufende Programm die Zeit. Beim Vergleich mit dem Bericht in `ergebnisse/archiv900` ist dieser Unterschied wichtig.
+Die Dauer in der Rangliste stammt von Ollama. In der ersten Versuchsreihe maß das aufrufende Programm die Zeit. Beim Vergleich mit dem Bericht in `ergebnisse/archiv900` ist dieser Unterschied wichtig.
 
 Die Referenzwerte kommen beim Messen nicht vor. Sie werden erst beim Auswerten gelesen.
 
@@ -76,16 +73,14 @@ Die Felder stehen in der Dataclass `Leistung` in `messwerte.py`. `messen` trägt
 
 | Eintrag | Bedeutung |
 |---|---|
-| `beginn`, `ende`, `seiten` | Lokale Zeitstempel mit Zeitzonenversatz und Anzahl der PDF-Seiten |
+| `seiten` | Anzahl der PDF-Seiten |
 | `pdf_sekunden` | Dauer der Umwandlung aller Seiten in Bilder |
-| `aufruf_sekunden` | Dauer des letzten Aufrufversuchs bei Ollama |
 | `bis_antwort_sekunden` | Vom Öffnen der PDF bis zur Antwort oder zum Abbruch, einschließlich Verbindungsversuchen und Wartezeiten. Prompt und Schema sind dann schon geladen. Die spätere JSON-Prüfung ist ausgeschlossen. |
 | `verbindungsversuche` | Anzahl der Aufrufversuche einschließlich des ersten |
-| `aufwaermfehler` | Fehler beim Aufwärmen, nur bei der unmittelbar folgenden Messung. Sonst `null`. |
 | `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration` | Unveränderte Ollama-Zeiten in Nanosekunden für Gesamtdauer, Laden, Eingabe und Ausgabe |
 | `prompt_eval_count`, `eval_count` | Eingabe- und Ausgabetokens |
 
-Die eigenen Dauern stammen aus einer monotonen Uhr. Nur das bisherige Feld `sekunden` bleibt auf eine Nachkommastelle gerundet. Bei technischen Fehlern bleiben die selbst gemessenen Zeiten erhalten. Fehlende API-Werte stehen auf `null`.
+Die eigenen Dauern stammen aus einer monotonen Uhr. Bei technischen Fehlern bleiben die selbst gemessenen Zeiten erhalten. Fehlende API-Werte stehen auf `null`.
 
 ## Zeitkennzahlen im Bericht
 
@@ -93,16 +88,10 @@ Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.
 
 - `inferenz_sekunden` ergibt sich aus `(total_duration - load_duration) / 1_000_000_000`. Fehlt eine Angabe, bleibt die Inferenzzeit leer.
 - `kontext_prozent` ist der Anteil der Eingabe- und Ausgabetokens am angeforderten Kontextfenster `anfrage.options.num_ctx`.
-- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Nur reguläre Aufrufe mit dem jeweiligen Zeitwert zählen für Median und Mittelwert. GPU-Spitzen und Lücken beziehen sich auf alle Aufrufe. Die Gründe für einen Ausschluss können sich überschneiden.
+- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Nur reguläre Aufrufe mit dem jeweiligen Zeitwert zählen für Median und Mittelwert. Regulär ist ein Aufruf ohne Fehlschlag, der beim ersten Verbindungsversuch gelang.
 
 ## Angaben je Lauf
 
-`laeufe/<Plan>/umgebung.json` enthält Auflösung, Zeitlimit und Ollama-Serverversion. Die Datei entsteht beim ersten Start, bevor das erste Modell geladen wird. Dafür muss Ollama laufen. Grafikkarte und Treiber stehen von Hand eingetragen in [katalog/messrechner.json](katalog/messrechner.json).
+`laeufe/<Plan>/umgebung.json` enthält Auflösung, Zeitlimit, Ollama-Serverversion und unter `anfragen` für jedes Modell und jede Variante die Anfrage ohne Bilder. Die Datei entsteht beim ersten Start, bevor das erste Modell geladen wird. Dafür muss Ollama laufen. Grafikkarte und Treiber stehen von Hand eingetragen in [katalog/messrechner.json](katalog/messrechner.json).
 
-Beim Neustart vergleicht das Labor die gespeicherte Auflösung und das Zeitlimit mit dem Plan. Prompt, Schema und Modelleinstellungen prüft es anhand der `anfrage` in den vorhandenen Messdateien. Ob ein Modell neu geladen wurde, prüft es nicht. Neue Modelle oder Varianten darf der Plan unter demselben Namen dazubekommen.
-
-## Grafikspeicher der gesamten Karte
-
-Die optionale Aufzeichnung schreibt je Start eine Datei `laeufe/<Plan>/gpu_yyyyMMdd_HHmmss_fff.csv` ohne Kopfzeile. Jede Zeile enthält die lokale Uhrzeit mit Datum und Millisekunden, den belegten Speicher und den Gesamtspeicher in MiB. Das angeforderte Intervall beträgt 100 ms. Die tatsächlichen Abstände ergeben sich aus den Zeitstempeln. Kurze Spitzen zwischen zwei Proben können fehlen.
-
-Für die Zuordnung gelten `leistung.beginn` und `leistung.ende` in derselben Ortszeit. Die letzte Probe vor Beginn liefert die Grundlast, wenn sie höchstens 300 ms alt ist. Das entspricht drei angeforderten Intervallen. Die beobachtete Spitze ist der höchste Wert zwischen Beginn und Ende einschließlich beider Zeitpunkte. Beide Werte können gleich sein. Fehlt die jeweilige Probe, bleibt das Feld leer. `ohne_grundlast` und `ohne_spitze` zählen diese Lücken getrennt.
+Beim Neustart vergleicht das Labor Auflösung, Zeitlimit und Anfragen mit dem Plan und dem Katalog. Jede Änderung stoppt den Lauf, auch ein zusätzliches Modell oder eine andere Reihenfolge der Varianten. Ob ein Modell neu geladen wurde, prüft es nicht.

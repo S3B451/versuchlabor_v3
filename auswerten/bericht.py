@@ -5,29 +5,6 @@ import pandas
 import seaborn
 
 
-def entferne_berichte_ohne_messungen(plan, ordner, messungen):
-    """Löscht Diagramme und Excel-Datei eines früheren Starts, wenn ihre Messungen fehlen.
-
-    Hast du alle Messdateien von Variante G gelöscht, verschwindet auch felder_G.png.
-    """
-    # Sonst läge neben dem neuen Bericht ein Diagramm mit alten Zahlen.
-    # Gelöscht werden nur diese festen Dateinamen. Eigene Dateien im Ordner bleiben erhalten.
-    # Eine Menge (set) enthält jede Variante nur einmal.
-    gemessene_varianten = set()
-    for messung in messungen:
-        gemessene_varianten.add(messung.variante)
-
-    # unlink entfernt eine Datei. Mit missing_ok=True darf sie bereits fehlen.
-    for variante in plan.varianten:
-        if variante not in gemessene_varianten:
-            diagramm = ordner / f"felder_{variante}.png"
-            diagramm.unlink(missing_ok=True)
-
-    if not messungen:
-        (ordner / "auswertung.xlsx").unlink(missing_ok=True)
-        (ordner / "rangliste.png").unlink(missing_ok=True)
-
-
 def schreibe_excel(pfad, rangliste, tabelle, vollstaendig, zeitbericht):
     """Schreibt die Qualitätsauswertung und die Messzeiten in eine Arbeitsmappe."""
     # 1. Falsche Felder für das Fehlerblatt auswählen

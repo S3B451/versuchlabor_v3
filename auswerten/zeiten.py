@@ -5,7 +5,6 @@ from dataclasses import dataclass
 import pandas
 
 import messwerte
-from auswerten import bewertung
 
 
 # @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
@@ -19,13 +18,9 @@ class Messzeit:
     regulaer: bool
     fehlschlag: bool
     ursache: str | None
-    fehlende_schluessel: str
-    wartezeit: bool
     verbindungsversuche: int
-    aufwaermfehler: str | None
     bis_antwort_sekunden: float
     pdf_sekunden: float | None
-    aufruf_sekunden: float | None
     ollama_sekunden: float | None
     inferenz_sekunden: float | None
     laden_sekunden: float | None
@@ -35,10 +30,6 @@ class Messzeit:
     ausgabetoken: int | None
     kontextfenster: int | None
     kontext_prozent: float | None
-    beginn: str
-    ende: str
-    gpu_grundlast_mib: int | None
-    gpu_spitze_mib: int | None
 
 
 @dataclass
@@ -47,26 +38,13 @@ class Zeitbericht:
     uebersicht: pandas.DataFrame
 
 
-def erstelle_messzeit(messung, gelesene_antwort, speicherbelegung):
+def erstelle_messzeit(messung, gelesene_antwort):
     """Überträgt die Leistungswerte eines Aufrufs in eine Zeile des Blatts Messzeiten."""
-    # 1. Fehlende Pflichtschlüssel suchen. Nach einem Fehlschlag gibt es keine Ausgabe zu prüfen.
-    fehlschlag = gelesene_antwort.fehler is not None
-    fehlende_schluessel = []
-    if not fehlschlag:
-        for feld in bewertung.FELDER:
-            if feld not in gelesene_antwort.ausgabe:
-                fehlende_schluessel.append(feld)
-
-    # 2. Nur ungestörte Aufrufe mit vollständiger Antwort zählen für die Zeitkennzahlen
     leistung = messung.leistung
-    wartezeit = leistung.verbindungsversuche > 1
-    regulaer = (
-        not fehlschlag
-        and not fehlende_schluessel
-        and not wartezeit
-        and leistung.aufwaermfehler is None
-    )
-
+    fehlschlag = gelesene_antwort.fehler is not None
+    # Nur ungestörte Aufrufe zählen für die Zeitkennzahlen. Ab dem zweiten
+    # Verbindungsversuch enthält die Dauer auch die Wartezeit auf Ollama.
+    regulaer = not fehlschlag and leistung.verbindungsversuche == 1
     return Messzeit(
         modell=messung.modell,
         variante=messung.variante,
@@ -76,14 +54,9 @@ def erstelle_messzeit(messung, gelesene_antwort, speicherbelegung):
         regulaer=regulaer,
         fehlschlag=fehlschlag,
         ursache=gelesene_antwort.fehler,
-        # join verbindet die Namen zu einem Text, zum Beispiel "IBAN, Betrag_Brutto".
-        fehlende_schluessel=", ".join(fehlende_schluessel),
-        wartezeit=wartezeit,
         verbindungsversuche=leistung.verbindungsversuche,
-        aufwaermfehler=leistung.aufwaermfehler,
         bis_antwort_sekunden=leistung.bis_antwort_sekunden,
         pdf_sekunden=leistung.pdf_sekunden,
-        aufruf_sekunden=leistung.aufruf_sekunden,
         ollama_sekunden=berechne_sekunden(leistung.total_duration),
         inferenz_sekunden=berechne_inferenz_sekunden(leistung),
         laden_sekunden=berechne_sekunden(leistung.load_duration),
@@ -93,10 +66,6 @@ def erstelle_messzeit(messung, gelesene_antwort, speicherbelegung):
         ausgabetoken=leistung.eval_count,
         kontextfenster=messung.kontextfenster,
         kontext_prozent=berechne_kontext_prozent(leistung, messung.kontextfenster),
-        beginn=leistung.beginn,
-        ende=leistung.ende,
-        gpu_grundlast_mib=speicherbelegung.grundlast_mib,
-        gpu_spitze_mib=speicherbelegung.spitze_mib,
     )
 
 
@@ -155,14 +124,7 @@ def erstelle_uebersicht(tabelle):
     gruppen["antwortzeit"] = gruppen["bis_antwort_sekunden"].where(regulaer)
     gruppen["inferenzzeit"] = gruppen["inferenz_sekunden"].where(regulaer)
 
-    # 3. Je Auffälligkeit eine Spalte mit True und False anlegen
-    # isna markiert fehlende Werte, notna vorhandene.
-    gruppen["schluessel_fehlen"] = gruppen["fehlende_schluessel"] != ""
-    gruppen["aufwaermen_fehlgeschlagen"] = gruppen["aufwaermfehler"].notna()
-    gruppen["ohne_grundlast"] = gruppen["gpu_grundlast_mib"].isna()
-    gruppen["ohne_spitze"] = gruppen["gpu_spitze_mib"].isna()
-
-    # 4. Je Modell, Variante und Seitenklasse zusammenfassen
+    # 3. Je Modell, Variante und Seitenklasse zusammenfassen
     # agg berechnet mehrere Kennzahlen auf einmal. Links steht der neue Name, rechts die Spalte
     # und die Rechenart. size zählt die Aufrufe, sum zählt jedes True.
     je_gruppe = gruppen.groupby(["modell", "variante", "seitenklasse"], as_index=False)
@@ -174,10 +136,4 @@ def erstelle_uebersicht(tabelle):
         bis_antwort_mittelwert_sekunden=("antwortzeit", "mean"),
         inferenz_median_sekunden=("inferenzzeit", "median"),
         inferenz_mittelwert_sekunden=("inferenzzeit", "mean"),
-        gpu_spitze_mib=("gpu_spitze_mib", "max"),
-        ohne_grundlast=("ohne_grundlast", "sum"),
-        ohne_spitze=("ohne_spitze", "sum"),
-        schluessel_fehlen=("schluessel_fehlen", "sum"),
-        mit_wartezeit=("wartezeit", "sum"),
-        aufwaermen_fehlgeschlagen=("aufwaermen_fehlgeschlagen", "sum"),
     )

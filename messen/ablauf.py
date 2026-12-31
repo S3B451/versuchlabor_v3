@@ -2,7 +2,6 @@
 
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from pathlib import Path
 
 import belegauswahl
@@ -15,10 +14,11 @@ def messe_modelle(plan):
     """Misst je Modell und Variante alle noch offenen Belege."""
     belege = belegauswahl.lege_belege_fest(plan)
     anfragen = anfragebau.erstelle_anfragen(plan)
-    laufumgebung.pruefe_versuchsbedingungen(plan, belege, anfragen)
-    # Beim Neustart gelten die Angaben vom ersten Start weiter.
-    if not dateien.bestimme_umgebungsdatei(plan).is_file():
-        laufumgebung.speichere_umgebung(plan)
+    # Ein Neustart ist nur unter denselben Bedingungen erlaubt.
+    if dateien.bestimme_umgebungsdatei(plan).is_file():
+        laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
+    else:
+        laufumgebung.speichere_umgebung(plan, anfragen)
     print(f"Der Lauf {plan.name} startet. Ausgewählte Belege: {len(belege)}.")
 
     for modell in plan.modelle:
@@ -30,19 +30,17 @@ def messe_modelle(plan):
             continue
 
         # 2. Modell vorab laden, damit die Ladezeit nicht in der ersten Messung steckt
-        aufwaermfehler = waerme_modell_auf(plan, offene_messungen[0])
+        waerme_modell_auf(plan, offene_messungen[0])
 
         # 3. Jede Messung sofort speichern, damit sie bei einem Abbruch erhalten bleibt
         for offene_messung in offene_messungen:
-            messung = messe_beleg(plan, offene_messung, aufwaermfehler)
+            messung = messe_beleg(plan, offene_messung)
             # JSON kennt keine Dataclasses. asdict macht aus der Messung ein Dictionary.
             dateien.speichere_json(offene_messung.messdatei, asdict(messung))
             print(
                 f"{modell}, {offene_messung.beleg}, Variante {offene_messung.variante}: "
                 f"{beschreibe_stand(messung)}"
             )
-            # Der Fehler betrifft nur die erste Messung nach dem Aufwärmen.
-            aufwaermfehler = None
 
     print(f"Der Messschritt für den Lauf {plan.name} ist abgeschlossen.")
 
@@ -82,7 +80,7 @@ def suche_offene_messungen(plan, modell, belege, anfragen):
     return offene_messungen
 
 
-def waerme_modell_auf(plan, erste_messung) -> str | None:
+def waerme_modell_auf(plan, erste_messung):
     """Lädt das Modell mit einer anderen Rechnung und meldet einen möglichen Fehler."""
     # 1. Eine synthetische Rechnung wählen, die nicht gleich danach gemessen wird
     startrechnung = "SYN-19"
@@ -96,22 +94,19 @@ def waerme_modell_auf(plan, erste_messung) -> str | None:
     bilder = pdf_bilder.wandle_beleg_um(pdf, plan.aufloesung_dpi)
     aufwaermung = ollama_aufruf.befrage_modell(plan, erste_messung.anfrage, bilder)
 
-    # 3. Einen Fehler melden und für die erste Messung zurückgeben
-    fehler = aufwaermung.fehler
-    if aufwaermung.stoppgrund == messwerte.TOKENLIMIT:
-        fehler = "Tokenlimit erreicht"
-    if fehler is not None:
-        print(f"{modell} – Aufwärmen fehlgeschlagen. Die erste Messung wird markiert. {fehler}")
-    return fehler
+    # 3. Einen Fehler nur melden. Gemessen wird trotzdem.
+    if aufwaermung.fehler is not None:
+        print(
+            f"{modell} – Aufwärmen fehlgeschlagen. Die erste Messung kann länger dauern. "
+            f"{aufwaermung.fehler}"
+        )
 
 
-def messe_beleg(plan, offene_messung, aufwaermfehler) -> ollama_aufruf.Messung:
+def messe_beleg(plan, offene_messung) -> ollama_aufruf.Messung:
     """Misst einen Beleg vom Öffnen der PDF bis zur Antwort des Modells."""
-    # 1. PDF in Bilder umwandeln und dabei beide Uhren starten
+    # 1. PDF in Bilder umwandeln und dabei die Uhr starten
     pdf = dateien.bestimme_pdf_datei(plan, offene_messung.beleg)
-    # Über die Uhrzeit finden wir später die passenden GPU-Proben. astimezone ergänzt die Zeitzone.
-    beginn = datetime.now().astimezone()
-    # perf_counter ist eine Stoppuhr. Nur sie misst die Dauer.
+    # perf_counter ist eine Stoppuhr. Sie läuft unabhängig von der Uhrzeit des Rechners.
     start = time.perf_counter()
     bilder = pdf_bilder.wandle_beleg_um(pdf, plan.aufloesung_dpi)
     pdf_sekunden = time.perf_counter() - start
@@ -119,15 +114,10 @@ def messe_beleg(plan, offene_messung, aufwaermfehler) -> ollama_aufruf.Messung:
     # 2. Modell befragen
     messung = ollama_aufruf.befrage_modell(plan, offene_messung.anfrage, bilder)
     bis_antwort_sekunden = time.perf_counter() - start
-    ende = datetime.now().astimezone()
 
     # 3. Die selbst gemessenen Werte neben den Angaben von Ollama eintragen
     leistung = messung.leistung
-    # isoformat schreibt Datum, Uhrzeit und den Abstand zur Weltzeit in einen Text.
-    leistung.beginn = beginn.isoformat()
-    leistung.ende = ende.isoformat()
     leistung.seiten = len(bilder)
-    leistung.aufwaermfehler = aufwaermfehler
     leistung.pdf_sekunden = pdf_sekunden
     leistung.bis_antwort_sekunden = bis_antwort_sekunden
     return messung
