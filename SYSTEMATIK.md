@@ -6,7 +6,7 @@ Zum Kennenlernen gibt es [human_onboarding.md](human_onboarding.md). Sag einem A
 
 ```
 versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>      (Messungen als JSON)
-                             →  2. auswerten/ablauf.py  →  ergebnisse/<Name>  (Excel und Diagramme)
+                             →  2. auswerten/ablauf.py  →  ergebnisse/<Name>  (auswertung.xlsx)
 ```
 
 | Datei | Aufgabe | Bibliothek |
@@ -28,12 +28,12 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [auswerten/laden.py](auswerten/laden.py) | Lädt Messungen und Referenzwerte | |
 | [auswerten/normalisierung.py](auswerten/normalisierung.py) | Gleicht Schreibweisen an | `datetime`, `decimal`, `re`, `unicodedata` |
 | [auswerten/bewertung.py](auswerten/bewertung.py) | Liest die Modellantwort und beurteilt jedes Feld | `json` |
-| [auswerten/zaehlung.py](auswerten/zaehlung.py) | Zählt Treffer und sortiert die Varianten nach der Trefferquote | `pandas` |
+| [auswerten/zaehlung.py](auswerten/zaehlung.py) | Zählt Treffer je Rechnung und fasst sie je Versuch, Modell und Variante zusammen | `pandas` |
 | [auswerten/zeiten.py](auswerten/zeiten.py) | Erstellt Messzeiten und Zeitübersicht | `pandas` |
-| [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Excel-Datei und Diagramme | `pandas`, `seaborn`, `matplotlib`, `xlsxwriter` |
+| [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Einzelwerte und Übersichten nach Excel | `pandas`, `xlsxwriter` |
 | [tests/test_bewertung.py](tests/test_bewertung.py) | Prüft Beträge, Schreibweisen, Feldurteile und exakte Treffer | |
 | [tests/test_messwerte.py](tests/test_messwerte.py) | Prüft Leistungswerte und Zeitkennzahlen | `pytest` |
-| [tests/test_ablauf.py](tests/test_ablauf.py) | Prüft den Abbruch ohne Ollama und eine kleine Auswertung mit Bericht | `pytest` |
+| [tests/test_ablauf.py](tests/test_ablauf.py) | Prüft Abbrüche beim Messen, die Trefferzahlen und die Berichtsdateien | `pytest` |
 | [tests/testhilfen.py](tests/testhilfen.py) | Stellt den Tests eine Beispielmessung bereit | |
 | [pytest.ini](pytest.ini) | Sorgt dafür, dass die Tests die Dateien im Hauptordner finden | `pytest` |
 
@@ -41,7 +41,7 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 
 ## Welche Belege zum Lauf gehören
 
-Beim Messen liefert `belegauswahl.lege_belege_fest` die Beleg-IDs in der Reihenfolge des Laufs, beim Auswerten `belegauswahl.lade_belege`. Eine ID ist der Dateiname ohne Endung. Beim ersten Messstart entsteht nach der Prüfung `laeufe/<Plan>/belege.json` mit `batch` und `belege`. Beim Fortsetzen und Auswerten gilt dieselbe Liste. Ohne diese Datei stoppt die Auswertung mit einem Hinweis.
+Beim Messen liefert `belegauswahl.lege_belege_fest` die Beleg-IDs in der Reihenfolge des Laufs, beim Auswerten `belegauswahl.lade_auswahl`. Eine ID ist der Dateiname ohne Endung. Beim ersten Messstart entsteht nach der Prüfung `laeufe/<Plan>/belege.json` mit `batch` und `belege`. Beim Fortsetzen und Auswerten gilt dieselbe Liste. Ohne diese Datei stoppt die Auswertung mit einem Hinweis.
 
 Eigene Batches liegen in `eingaben/<Batch>/belege/` und `eingaben/<Batch>/referenzen/`. Im Batch `synthetisch` liegen PDF und JSON weiterhin zusammen in `../../rechnungen_synthetisch`. Beim Messen prüft das Labor nur, ob die Referenzdateien vorhanden sind.
 
@@ -63,7 +63,9 @@ Die Messdatei enthält entweder einen Antworttext oder eine Fehlermeldung.
 
 Bei einem Schemafehler oder ungültigem JSON gelten alle acht Felder als technisch fehlend. Die Spalte `ursache` nennt den Grund.
 
-Die Dauer in der Rangliste stammt von Ollama. In der ersten Versuchsreihe maß das aufrufende Programm die Zeit. Beim Vergleich mit dem Bericht in `ergebnisse/archiv900` ist dieser Unterschied wichtig.
+Die vier Spalten `versuch`, `modell`, `variante` und `beleg` entsprechen den Bestandteilen des Messdateipfads. `Alle Werte` enthält je Messung acht Zeilen. `zaehle_je_beleg` fasst diese acht Urteile zusammen. `Messzeiten` verbindet die Trefferzahlen und die Zeitwerte über die vier Spalten, sodass jede Messung genau einmal vorkommt.
+
+Die `Qualitätsübersicht` summiert die Treffer je Versuch, Modell und Variante. Pro Kombination entspricht `geplant` der Anzahl ausgewählter Belege. Ein Fehlschlag erhöht `gemessen` um eins und `felder` um acht. Er trägt keine Treffer bei.
 
 Die Referenzwerte kommen beim Messen nicht vor. Sie werden erst beim Auswerten gelesen.
 
@@ -83,11 +85,11 @@ Die eigenen Dauern stammen aus einer monotonen Uhr. Bei technischen Fehlern blei
 
 ## Zeitkennzahlen im Bericht
 
-Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf erscheint einmal in `Messzeiten`. Für ältere Messungen übernimmt die Auswertung `verbindungsversuche` aus der Datei. Neue Messungen haben immer genau einen Versuch.
+Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf erscheint einmal in `Messzeiten`.
 
 - `inferenz_sekunden` ergibt sich aus `(total_duration - load_duration) / 1_000_000_000`. Fehlt eine Angabe, bleibt die Inferenzzeit leer.
 - `kontext_prozent` ist der Anteil der Eingabe- und Ausgabetokens am angeforderten Kontextfenster `anfrage.options.num_ctx`.
-- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Für Median und Mittelwert zählen erfolgreiche Aufrufe beim ersten Verbindungsversuch.
+- `Zeitübersicht` zeigt je Versuch, Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Für Median und Mittelwert zählen alle Aufrufe ohne Fehler in `pruefe_messung`.
 
 ## Angaben je Lauf
 

@@ -39,11 +39,9 @@ def test_messzeiten():
     timeout.fehler = "Timeout"
     ungueltiges_json = testhilfen.erstelle_testmessung("[")
     schemafehler = testhilfen.erstelle_testmessung("{}")
-    mit_wartezeit = testhilfen.erstelle_testmessung(testhilfen.VOLLSTAENDIGE_ANTWORT)
-    mit_wartezeit.verbindungsversuche = 2
 
     messzeiten = [ungestoert]
-    for messung in [timeout, ungueltiges_json, schemafehler, mit_wartezeit]:
+    for messung in [timeout, ungueltiges_json, schemafehler]:
         # Die auffällige Dauer würde den Median verändern, wenn der Aufruf doch zählte.
         messung.leistung.bis_antwort_sekunden = 90
         messzeit = erstelle_testzeit(messung)
@@ -56,7 +54,7 @@ def test_messzeiten():
     # set_index erlaubt die Auswahl einer Zeile über ihre Seitenklasse.
     je_klasse = uebersicht.set_index("seitenklasse")
     gesamt = je_klasse.loc["Gesamt"]
-    assert gesamt["anzahl"] == 5
+    assert gesamt["anzahl"] == 4
     assert gesamt["regulaer"] == 1
     assert gesamt["fehlschlaege"] == 3
     assert gesamt["bis_antwort_median_sekunden"] == 2

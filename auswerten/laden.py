@@ -6,18 +6,17 @@ import dateien
 import messwerte
 
 
-# @dataclass verbindet die Angaben aus der Datei mit Modell, Beleg und Variante.
+# @dataclass verbindet die Angaben der Messdatei mit ihrer Zuordnung im Versuch.
 @dataclass
 class GespeicherteMessung:
-    # Modell und Variante stammen aus dem Plan, die Beleg-ID aus der gespeicherten Auswahl.
+    versuch: str
     modell: str
-    beleg: str
     variante: str
+    beleg: str
     # Entweder gibt es eine Antwort oder einen technischen Fehler. Das andere ist None.
     antwort: str | None
     fehler: str | None
     leistung: messwerte.Leistung
-    verbindungsversuche: int
     # None bedeutet: Im Modellkatalog stand dazu keine Angabe.
     kontextfenster: int | None
 
@@ -45,17 +44,15 @@ def lade_messung(plan, modell, beleg, variante) -> GespeicherteMessung | None:
     messinhalt = dateien.lade_json(messdatei)
     # Es gilt das Kontextfenster beim Aufruf, auch wenn sich der Katalog später ändert.
     optionen = messinhalt["anfrage"]["options"]
-    angaben = messinhalt["leistung"]
     return GespeicherteMessung(
+        versuch=plan.name,
         modell=modell,
         beleg=beleg,
         variante=variante,
         antwort=messinhalt["antwort"],
         fehler=messinhalt["fehler"],
-        leistung=lies_leistung(angaben),
-        # get nutzt den Ersatzwert 1, wenn die Anzahl fehlt. Nur ältere Läufe zählten Versuche.
-        verbindungsversuche=angaben.get("verbindungsversuche", 1),
-        # Ohne Ersatzwert liefert get bei fehlendem Kontextfenster None.
+        leistung=lies_leistung(messinhalt["leistung"]),
+        # get liefert bei fehlendem Kontextfenster None.
         kontextfenster=optionen.get("num_ctx"),
     )
 

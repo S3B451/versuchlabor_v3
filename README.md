@@ -1,6 +1,6 @@
 # Versuchslabor für Rechnungsdaten, Fassung 3
 
-Fünf lokale Modelle lesen Rechnungen aus. Das Labor zeigt, welcher Prompt mit welchem Schema am besten funktioniert.
+Das Labor wertet aus, wie genau und wie schnell lokale Modelle Rechnungen auslesen. Jeder Versuch vergleicht die im Plan festgelegten Modelle und Varianten.
 
 ## Einmalig: Labor einrichten
 
@@ -30,7 +30,7 @@ Gebraucht werden Python 3.11 und der Ordner `../../rechnungen_synthetisch`. Er l
    python main.py
    ```
 
-Im Ordner `ergebnisse/<Name des Plans>` liegen die Diagramme und `auswertung.xlsx` mit Rangliste, Fehlern, allen Werten und zwei Zeitblättern.
+Die Auswertung steht in `ergebnisse/<Name des Plans>/auswertung.xlsx`. Im Terminal erscheinen die Quoten je Modell und Variante und alle gespeicherten technischen Fehler.
 
 **Nur auswerten.** In [main.py](main.py) die Zeile `messen.ablauf.messe_modelle(plan)` auskommentieren. Dafür genügen die gespeicherten Messungen, die Belegliste und die Referenzwerte. Die PDFs werden nicht geöffnet.
 
@@ -70,27 +70,31 @@ Vor der ersten Modellanfrage öffnet das Labor jede PDF einmal. Es meldet doppel
 
 ## Messablauf und Zeiten
 
-Das Labor liest Prompts, Schemas und Modelleinstellungen einmal beim Start. Änderungen am Katalog wirken erst beim nächsten Start.
+Das Labor liest Prompts, Schemas und Modelleinstellungen einmal beim Start. Ein Tippfehler bei Modell oder Variante stoppt den Lauf deshalb vor der ersten Messung. Änderungen am Katalog wirken erst beim nächsten Start.
 
 Es geht für jedes Modell eine Variante nach der anderen durch. Vor der ersten offenen Messung je Modell lädt es das Modell mit dem synthetischen Beleg SYN-19. Ist SYN-19 selbst zuerst an der Reihe, verwendet es SYN-01. Ein bereits vollständiger Lauf braucht keinen Aufwärmaufruf.
 
-Der Aufwärmaufruf selbst zählt nicht mit. Schlägt er fehl, zeigt das Labor eine Meldung und misst weiter. Die erste Messung kann dann länger dauern. Beim Fortsetzen wärmt das Labor nur Modelle mit offenen Messungen erneut auf.
+Der Aufwärmaufruf selbst zählt nicht mit. Bei einem technischen Fehler während des Aufwärmens stoppt der Lauf, auch für die übrigen Modelle. Der erste offene Beleg bleibt für den Neustart erhalten. Beim Fortsetzen wärmt das Labor nur Modelle mit offenen Messungen erneut auf.
 
 In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen der PDF bis zur Antwort dauerte. Die JSON-Prüfung folgt erst in der Auswertung. Unter `anfrage` stehen Prompt, Schema und Modelleinstellungen. Auflösung und Zeitlimit stehen nur im Plan. Grafikkarte und Treiber stehen in [katalog/messrechner.json](katalog/messrechner.json). Das Labor liest diese Datei nicht. Trage dort nach einem Treiberupdate den neuen Stand ein, `nvidia-smi` zeigt beides an. Den Speicherbedarf eines Modells zeigt `ollama ps`, solange es geladen ist. Dort steht auch, ob es ganz auf die Grafikkarte passt. Die [Systematik](SYSTEMATIK.md) erklärt die einzelnen Werte.
 
-### Zeiten in Excel lesen
+### Einzelwerte und Übersichten in Excel
 
-- **Messzeiten** zeigt jeden gespeicherten Modellaufruf einmal. Filtere nach `regulaer`, um die Aufrufe für die Zeitkennzahlen zu sehen. Ollama kann Teile der vorigen Anfrage wiederverwenden und dadurch schneller antworten. Das Labor erfasst nicht, bei welchen Aufrufen das der Fall war.
-- **Zeitübersicht** fasst die Aufrufe je Modell und Variante zusammen. Wähle in `seitenklasse` entweder `Gesamt` oder die gewünschte Seitenzahl. Spalten mit `bis_antwort` messen vom Öffnen der PDF bis zur Antwort, Spalten mit `inferenz` nur die Rechenzeit von Ollama ohne Laden. Die Spalte `sekunden_median` in der Rangliste enthält dagegen die Gesamtdauer laut Ollama und berücksichtigt alle Aufrufe mit einer Dauer.
+Die Spalte `versuch` enthält den Plannamen. `versuch`, `modell`, `variante` und `beleg` zusammen kennzeichnen eine Messung eindeutig. Zum Beispiel gehören die acht Feldurteile für `funktionstest`, `qwen3.5`, `G` und `SYN-01` zu genau einer Zeile in `Messzeiten`.
 
-Technische Fehler, unbrauchbares JSON und Schemafehler zählen als Fehlschläge. Die Zeitübersicht schließt Fehlschläge und ältere Aufrufe mit mehreren Verbindungsversuchen aus Median und Mittelwert aus. Eine Antwort kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.
+- **Alle Werte** enthält eine Zeile je Feld. Filtere `richtig` auf `FALSCH`, um alle Fehler zu sehen. Bei einer unbrauchbaren Antwort nennt `ursache` den Grund.
+- **Messzeiten** enthält je Messung die Zeiten, Tokenzahlen und Trefferzahlen der Rechnung. `komplett` bedeutet, dass alle acht Felder richtig sind. `regulaer` gibt an, ob die Zeiten in die Zeitübersicht eingehen.
+- **Qualitätsübersicht** fasst die Feldurteile je Versuch, Modell und Variante zusammen. `quote_prozent` ist der Anteil richtiger Felder an allen bewerteten Feldern. `gemessen` und `geplant` zählen Rechnungen für diese Kombination.
+- **Zeitübersicht** fasst die Aufrufe je Versuch, Modell und Variante zusammen. Wähle in `seitenklasse` entweder `Gesamt` oder die gewünschte Seitenzahl. Spalten mit `bis_antwort` messen vom Öffnen der PDF bis zur Antwort, Spalten mit `inferenz` nur die Rechenzeit von Ollama ohne Laden.
+
+Technische Fehler, unbrauchbares JSON und Schemafehler zählen als Fehlschläge. Ihre Zeiten bleiben in `Messzeiten` sichtbar und gehen nicht in Median und Mittelwert ein. Eine Antwort kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.
 
 ## Gut zu wissen
 
 - Ein Neustart überspringt jede vorhandene Messdatei, auch einen gespeicherten Fehler. Während des Schreibens endet der Dateiname auf `.json.tmp`. Nach einem Abbruch genügt ein Neustart, um diese Messung zu wiederholen.
-- Fehlen noch Messungen, ist die Rangliste vorläufig. `gemessen` und `geplant` zeigen den Umfang je Variante. Vergleiche Quoten erst, wenn beide Zahlen überall gleich sind, denn eine Variante mit wenigen leichten Belegen kann sonst vorne stehen. Varianten ohne Messung fehlen in der Liste.
-- Beim erneuten Auswerten überschreibt das Labor den alten Bericht. Hast du alle Messungen einer Variante gelöscht, bleibt ihr altes Diagramm `felder_<Variante>.png` liegen.
-- `messungen_komplett` zählt Modellaufrufe mit acht richtigen Feldern. Ein Beleg kann bei fünf Modellen bis zu fünfmal zählen.
+- Bei offenen Messungen sind die Kennzahlen vorläufig. Kombinationen ohne Messungen erscheinen erst nach dem ersten Aufruf in den Übersichten.
+- Beim erneuten Auswerten ersetzt das Labor `auswertung.xlsx`. Andere Dateien im Ergebnisordner bleiben erhalten.
+- `messungen_komplett` zählt je Modell und Variante die Rechnungen mit acht richtigen Feldern.
 - Ist Ollama nicht erreichbar oder bricht die Verbindung ab, stoppt der Lauf. Starte Ollama und führe denselben Plan erneut aus. Der unterbrochene Beleg bleibt offen.
 - Meldet Ollama einen Fehler oder läuft das Zeitlimit ab, wird das gespeichert. Alle acht Felder zählen dann als „Technisch fehlend“. Zum Wiederholen die Messdatei unter `laeufe` löschen.
 - Die Auswertung prüft das Tokenlimit nicht eigens. Bricht eine Antwort dort ab, zählt sie in der Regel als ungültiges JSON. In der Messdatei steht dann `length` unter `stoppgrund`.

@@ -10,6 +10,7 @@ NANOSEKUNDEN_JE_SEKUNDE = 1_000_000_000
 # @dataclass bündelt die Angaben für eine Zeile im Blatt „Messzeiten“.
 @dataclass
 class Messzeit:
+    versuch: str
     modell: str
     variante: str
     beleg: str
@@ -18,7 +19,6 @@ class Messzeit:
     regulaer: bool
     # Die Ursache eines Fehlschlags, sonst None
     ursache: str | None
-    verbindungsversuche: int
     bis_antwort_sekunden: float
     pdf_sekunden: float | None
     ollama_sekunden: float | None
@@ -35,17 +35,15 @@ class Messzeit:
 def erstelle_messzeit(messung, gelesene_antwort):
     """Überträgt die Leistungswerte eines Aufrufs in eine Zeile des Blatts Messzeiten."""
     leistung = messung.leistung
-    # Bei älteren Messungen mit mehreren Versuchen enthält die Dauer auch die Wartezeit.
-    regulaer = gelesene_antwort.fehler is None and messung.verbindungsversuche == 1
     return Messzeit(
+        versuch=messung.versuch,
         modell=messung.modell,
         variante=messung.variante,
         beleg=messung.beleg,
         seiten=leistung.seiten,
         seitenklasse=bestimme_seitenklasse(leistung.seiten),
-        regulaer=regulaer,
+        regulaer=gelesene_antwort.fehler is None,
         ursache=gelesene_antwort.fehler,
-        verbindungsversuche=messung.verbindungsversuche,
         bis_antwort_sekunden=leistung.bis_antwort_sekunden,
         pdf_sekunden=leistung.pdf_sekunden,
         ollama_sekunden=berechne_sekunden(leistung.total_duration),
@@ -96,7 +94,7 @@ def bestimme_seitenklasse(seiten):
 
 
 def erstelle_uebersicht(tabelle):
-    """Zählt je Modell und Variante alle Aufrufe und fasst die regulären Zeiten zusammen."""
+    """Fasst die regulären Zeiten je Versuch, Modell, Variante und Seitenklasse zusammen."""
     # 1. Jeden Aufruf einmal für „Gesamt“ und einmal für seine Seitenklasse zählen
     # assign kopiert die Tabelle und trägt in der Kopie überall „Gesamt“ ein.
     gesamt = tabelle.assign(seitenklasse="Gesamt")
@@ -109,11 +107,13 @@ def erstelle_uebersicht(tabelle):
     gruppen["antwortzeit"] = gruppen["bis_antwort_sekunden"].where(regulaer)
     gruppen["inferenzzeit"] = gruppen["inferenz_sekunden"].where(regulaer)
 
-    # 3. Je Modell, Variante und Seitenklasse zusammenfassen
+    # 3. Zeiten innerhalb jedes Versuchs getrennt auswerten
     # agg berechnet mehrere Kennzahlen auf einmal. Links steht der neue Name, rechts die Spalte
     # und die Rechenart. size zählt die Aufrufe, sum zählt jedes True.
     # count zählt nur Aufrufe mit einer Ursache.
-    je_gruppe = gruppen.groupby(["modell", "variante", "seitenklasse"], as_index=False)
+    je_gruppe = gruppen.groupby(
+        ["versuch", "modell", "variante", "seitenklasse"], as_index=False, sort=False
+    )
     return je_gruppe.agg(
         anzahl=("beleg", "size"),
         regulaer=("regulaer", "sum"),

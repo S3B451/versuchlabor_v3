@@ -13,7 +13,7 @@ def werte_messungen_aus(plan, ordner):
     print(f"Die Auswertung für den Lauf {plan.name} startet.")
 
     # 1. Gespeicherte Messungen laden
-    belege = belegauswahl.lade_belege(plan)
+    belege = belegauswahl.lade_auswahl(plan)
     messungen = laden.lade_messungen(plan, belege)
     if not messungen:
         print(f"Im Lauf {plan.name} gibt es noch keine Messungen und damit keinen Bericht.")
@@ -31,42 +31,34 @@ def werte_messungen_aus(plan, ordner):
         messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort)
         messzeiten.append(messzeit)
 
-    # 3. Treffer zählen und Zeiten zusammenfassen
-    geplant_je_variante = len(plan.modelle) * len(belege)
-    # DataFrame ist eine Tabelle. Jeder Vergleich wird eine Zeile.
-    tabelle = pandas.DataFrame(vergleiche)
-    rangliste = zaehlung.erstelle_rangliste(tabelle, geplant_je_variante)
+    # 3. Die acht Feldurteile zu einer Zeile je Messung zusammenfassen
+    feldtabelle = pandas.DataFrame(vergleiche)
+    je_beleg = zaehlung.zaehle_je_beleg(feldtabelle)
+    qualitaetsuebersicht = zaehlung.erstelle_uebersicht(je_beleg, geplant=len(belege))
     zeittabelle = pandas.DataFrame(messzeiten)
     zeituebersicht = zeiten.erstelle_uebersicht(zeittabelle)
+
+    # merge verbindet Zeiten und Treffer. one_to_one prüft, dass jede Messung eindeutig ist.
+    je_messung = zeittabelle.merge(je_beleg, on=zaehlung.MESSUNG, validate="one_to_one")
 
     # 4. Ergebnisse speichern
     # mkdir legt den Ordner an, falls es ihn noch nicht gibt.
     ordner.mkdir(parents=True, exist_ok=True)
     bericht.schreibe_excel(
         pfad=ordner / "auswertung.xlsx",
-        rangliste=rangliste,
-        tabelle=tabelle,
-        zeittabelle=zeittabelle,
+        feldtabelle=feldtabelle,
+        je_messung=je_messung,
+        qualitaetsuebersicht=qualitaetsuebersicht,
         zeituebersicht=zeituebersicht,
     )
-    bericht.zeichne_rangliste(ordner / "rangliste.png", rangliste)
-    # index enthält die Namen der Varianten.
-    for variante in rangliste.index:
-        bericht.zeichne_felder(
-            pfad=ordner / f"felder_{variante}.png",
-            tabelle=tabelle,
-            variante=variante,
-            geplante_belege=len(belege),
-        )
 
     # 5. Ergebnis melden
-    geplante_messungen = geplant_je_variante * len(plan.varianten)
+    geplante_messungen = len(plan.modelle) * len(plan.varianten) * len(belege)
     print(f"Ausgewertete Messungen: {len(messungen)} von {geplante_messungen}.")
     if len(messungen) < geplante_messungen:
-        print(f"Im Lauf {plan.name} fehlen noch Messungen. Die Rangliste ist vorläufig.")
+        print(f"Im Lauf {plan.name} fehlen noch Messungen. Die Kennzahlen sind vorläufig.")
     # to_string zeigt alle Spalten. print allein würde breite Tabellen kürzen.
-    # na_rep zeigt einen Strich, wenn die Dauer unbekannt ist.
-    ausgabetext = rangliste.to_string(na_rep="–")
+    ausgabetext = qualitaetsuebersicht.to_string(index=False)
     print(ausgabetext)
     melde_messfehler(messungen)
     print(f"Der Bericht liegt in {ordner}.")
@@ -75,9 +67,10 @@ def werte_messungen_aus(plan, ordner):
 # @dataclass bündelt die Angaben für eine Zeile im Blatt „Alle Werte“.
 @dataclass
 class Feldvergleich:
+    versuch: str
     modell: str
-    beleg: str
     variante: str
+    beleg: str
     feld: str
     soll: str | list[str] | None
     # object steht für jede Art von Wert. Ein Modell kann auch eine Zahl statt Text liefern.
@@ -87,7 +80,6 @@ class Feldvergleich:
     # "08.07.26" ist für "08.07.2026" richtig. Nur "08.07.2026" ist auch exakt.
     richtig: bool
     exakt: bool
-    sekunden: float | None
 
 
 def vergleiche_felder(plan, messung, gelesene_antwort):
@@ -108,9 +100,10 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
         exakt = feld in ausgabe and ist == soll
 
         vergleich = Feldvergleich(
+            versuch=messung.versuch,
             modell=messung.modell,
-            beleg=messung.beleg,
             variante=messung.variante,
+            beleg=messung.beleg,
             feld=feld,
             soll=soll,
             ist=ist,
@@ -118,7 +111,6 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
             ursache=gelesene_antwort.fehler,
             richtig=richtig,
             exakt=exakt,
-            sekunden=zeiten.berechne_sekunden(messung.leistung.total_duration),
         )
         vergleiche.append(vergleich)
     return vergleiche

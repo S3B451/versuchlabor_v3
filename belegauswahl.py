@@ -27,18 +27,14 @@ def lege_belege_fest(plan) -> list[str]:
     return belege
 
 
-def lade_belege(plan) -> list[str]:
-    """Liefert die Beleg-IDs für die Auswertung. Die PDFs bleiben ungeöffnet."""
-    if not dateien.bestimme_auswahldatei(plan).is_file():
-        sys.exit(
-            f"Für den Lauf {plan.name} gibt es noch keine Belegauswahl. Starte zuerst die Messung."
-        )
-    return lade_auswahl(plan)
-
-
 def lade_auswahl(plan) -> list[str]:
     """Lädt die gespeicherte Auswahl und stoppt, wenn der Plan inzwischen andere Belege nennt."""
     auswahldatei = dateien.bestimme_auswahldatei(plan)
+    if not auswahldatei.is_file():
+        sys.exit(
+            f"Für den Lauf {plan.name} gibt es noch keine Belegauswahl. Starte zuerst die Messung."
+        )
+
     auswahl = dateien.lade_json(auswahldatei)
     anderer_batch = auswahl["batch"] != plan.batch
     # Bei None gilt die gespeicherte Liste, selbst wenn inzwischen weitere PDFs vorliegen.

@@ -25,13 +25,13 @@ def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
         eval_count=50,
     )
     return laden.GespeicherteMessung(
+        versuch="funktionstest",
         modell="testmodell",
         beleg="SYN-01",
         variante="G",
         antwort=antwort,
         fehler=None,
         leistung=leistung,
-        verbindungsversuche=1,
         kontextfenster=1000,
     )
 

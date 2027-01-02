@@ -1,5 +1,6 @@
 """Befragt die Modelle und speichert jede Messung als JSON-Datei."""
 
+import sys
 import time
 from dataclasses import asdict
 
@@ -14,7 +15,7 @@ OLLAMA_ADRESSE = "http://127.0.0.1:11434"
 
 def messe_modelle(plan):
     """Misst je Modell und Variante alle noch offenen Belege."""
-    # 1. Belege und Anfragen festlegen
+    # 1. Belege und Anfragen festlegen. Ein Tippfehler im Plan fällt so vor dem Messen auf.
     belege = belegauswahl.lege_belege_fest(plan)
     anfragen = anfragebau.erstelle_anfragen(plan)
     print(f"Der Lauf {plan.name} startet. Ausgewählte Belege: {len(belege)}.")
@@ -60,7 +61,7 @@ def messe_offene_belege(plan, modell, belege, verbindung, anfragen):
 
 
 def waerme_modell_auf(plan, modell, beleg, verbindung, anfrage):
-    """Lädt das Modell mit einem anderen Beleg und meldet einen möglichen Fehler."""
+    """Wärmt das Modell mit einem anderen Beleg auf und stoppt den Lauf bei einem Fehler."""
     # 1. Einen synthetischen Beleg wählen, der nicht gleich danach gemessen wird
     aufwaermbeleg = "SYN-19"
     if beleg == aufwaermbeleg:
@@ -71,12 +72,9 @@ def waerme_modell_auf(plan, modell, beleg, verbindung, anfrage):
     pdf = dateien.SYNTHETISCHE_BELEGE / f"{aufwaermbeleg}.pdf"
     aufwaermung = messe_beleg(plan=plan, pdf=pdf, verbindung=verbindung, anfrage=anfrage)
 
-    # 3. Einen Fehler nur melden. Gemessen wird trotzdem.
+    # 3. Bei einem Abbruch bleibt der erste offene Beleg für den Neustart erhalten.
     if aufwaermung.fehler is not None:
-        print(
-            f"{modell} ließ sich nicht aufwärmen. Die erste Messung kann länger dauern. "
-            f"{aufwaermung.fehler}"
-        )
+        sys.exit(f"Aufwärmen von {modell} fehlgeschlagen. {aufwaermung.fehler}")
 
 
 def messe_beleg(plan, pdf, verbindung, anfrage) -> ollama_aufruf.Messung:

@@ -1,53 +1,44 @@
-"""Zählt die Treffer und bringt die Varianten in eine Reihenfolge."""
+"""Zählt die Treffer je Rechnung und fasst sie je Modell und Variante zusammen."""
 
-import pandas
+GRUPPE = ["versuch", "modell", "variante"]
+MESSUNG = GRUPPE + ["beleg"]
 
 
-def erstelle_rangliste(tabelle, geplant):
-    """Fasst alle Modelle je Variante zusammen und sortiert nach der Trefferquote."""
-    # Beim Einfügen einer Spalte ordnet pandas jeden Wert über den Variantennamen seiner Zeile zu.
-    rangliste = pandas.DataFrame()
+def zaehle_je_beleg(feldtabelle):
+    """Fasst die acht Feldurteile eines Modellaufrufs zusammen."""
+    # notna markiert Felder mit Referenzwert. & verlangt, dass beide Bedingungen zutreffen.
+    befuellt = feldtabelle["soll"].notna()
+    befuellt_richtig = befuellt & feldtabelle["richtig"]
+    felder = feldtabelle.assign(befuellt=befuellt, befuellt_richtig=befuellt_richtig)
 
-    # 1. Auch eine unbrauchbare Antwort geht mit acht Feldern und null Treffern ein.
-    # groupby bildet hier eine Gruppe je Variante, unabhängig vom Modell.
-    je_variante = tabelle.groupby("variante")
-    # sum zählt jedes True. count zählt hier sowohl True als auch False.
-    rangliste["richtig"] = je_variante["richtig"].sum()
-    rangliste["felder"] = je_variante["richtig"].count()
+    # groupby hält Messungen desselben Belegs auseinander. sort=False bewahrt die Reihenfolge.
+    # agg zählt mit sum die Treffer und mit size alle Felder, auch bei Fehlschlägen.
+    # all ist nur dann wahr, wenn alle acht Felder richtig sind.
+    je_messung = felder.groupby(MESSUNG, as_index=False, sort=False)
+    return je_messung.agg(
+        richtig=("richtig", "sum"),
+        felder=("feld", "size"),
+        befuellt_richtig=("befuellt_richtig", "sum"),
+        befuellt=("befuellt", "sum"),
+        exakt=("exakt", "sum"),
+        komplett=("richtig", "all"),
+    )
 
-    # 2. Felder mit einem Referenzwert getrennt zählen
-    # notna markiert die Zeilen mit einem vorhandenen Referenzwert.
-    ist_befuellt = tabelle["soll"].notna()
-    befuellte_felder = tabelle[ist_befuellt]
-    befuellt_je_variante = befuellte_felder.groupby("variante")
-    rangliste["befuellt_richtig"] = befuellt_je_variante["richtig"].sum()
-    rangliste["befuellt"] = befuellt_je_variante["richtig"].count()
 
-    # 3. Werte zählen, die ohne Vereinheitlichen gleich sind
-    rangliste["exakt"] = je_variante["exakt"].sum()
-
-    # 4. Messungen zählen, bei denen alle acht Felder richtig sind
-    # Derselbe Beleg zählt für jedes Modell als eigene Messung.
-    je_messung = tabelle.groupby(["variante", "modell", "beleg"])
-    # all liefert nur dann True, wenn jedes Feld dieser Messung richtig ist.
-    alle_felder_richtig = je_messung["richtig"].all()
-    # Nach all gibt es einen Wert je Messung. Diese Werte nach Variante gruppieren.
-    messungen_je_variante = alle_felder_richtig.groupby("variante")
-    rangliste["messungen_komplett"] = messungen_je_variante.sum()
-    # count zählt hier jede Messung einmal, auch wenn sie einen Fehler enthält.
-    rangliste["gemessen"] = messungen_je_variante.count()
-    rangliste["geplant"] = geplant
-
-    # 5. Die Quote bezieht sich auf die bisher bewerteten Felder, auch bei offenen Belegen.
-    trefferanteil = rangliste["richtig"] / rangliste["felder"]
-    rangliste["quote_prozent"] = trefferanteil * 100
-
-    # 6. Median aller vorhandenen Ollama-Gesamtdauern je Variante bestimmen
-    # Jede Dauer steht achtmal in der Tabelle. Das ändert den Median nicht.
-    # median überspringt fehlende Zeiten. Nur die Zeitübersicht filtert gestörte Aufrufe.
-    rangliste["sekunden_median"] = je_variante["sekunden"].median()
-
-    # 7. Die beste Quote zuerst. Bei Gleichstand entscheidet jeweils die nächste Spalte.
-    reihenfolge = ["quote_prozent", "befuellt_richtig", "messungen_komplett", "exakt"]
-    nach_erfolg = rangliste.sort_values(reihenfolge, ascending=False)
-    return nach_erfolg.round(decimals=2)
+def erstelle_uebersicht(je_beleg, geplant):
+    """Zählt je Versuch, Modell und Variante die Treffer und die gemessenen Belege."""
+    je_gruppe = je_beleg.groupby(GRUPPE, as_index=False, sort=False)
+    uebersicht = je_gruppe.agg(
+        richtig=("richtig", "sum"),
+        felder=("felder", "sum"),
+        befuellt_richtig=("befuellt_richtig", "sum"),
+        befuellt=("befuellt", "sum"),
+        exakt=("exakt", "sum"),
+        messungen_komplett=("komplett", "sum"),
+        gemessen=("beleg", "size"),
+    )
+    uebersicht["geplant"] = geplant
+    # Bei einem Zwischenstand zählen nur die Felder der bereits gemessenen Belege.
+    quote = 100 * uebersicht["richtig"] / uebersicht["felder"]
+    uebersicht["quote_prozent"] = quote.round(2)
+    return uebersicht

@@ -115,10 +115,10 @@ Unter Linux kann Ruff zusätzlich `EXE002` melden. Das liegt an den Dateirechten
 | Neues Modell | `katalog/modelle.json`, bei eigenem Nachrichtenformat auch `messen/anfragebau.py` |
 | Auswahl und Prüfung der Belege | `belegauswahl.py` |
 | Andere Schreibweise zulassen | `auswerten/normalisierung.py` |
-| Treffer und Rangliste | `auswerten/zaehlung.py` |
+| Treffer und Qualitätsübersicht | `auswerten/zaehlung.py` |
 | Zeitwerte in Excel | `auswerten/zeiten.py` |
 | Gespeicherte Leistungswerte | `messwerte.py`, eingetragen in `messen/`, gelesen in `auswerten/laden.py` |
-| Excel oder Diagramme | `auswerten/bericht.py` |
+| Excel-Export | `auswerten/bericht.py` |
 
 ## Vorsicht
 
