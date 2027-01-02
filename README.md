@@ -41,8 +41,8 @@ In `versuchsplan.py` einen vorhandenen Plan kopieren, umbenennen und anpassen. D
 - `"G"` nimmt Prompt und Schema aus `katalog/varianten/G`.
 - `"F_mit_B"` nimmt den Prompt aus F und das Schema aus B.
 - Modelle und Varianten kannst du später im selben Plan ergänzen oder weglassen. Das Labor misst nur, was noch fehlt. Für einen neuen Prompt oder ein neues Schema legst du deshalb am besten einen neuen Variantenordner an.
-- Wer Auflösung, Zeitlimit, eine Modelleinstellung oder den Text einer vorhandenen Variante ändert, gibt dem Plan einen neuen Namen. Vergisst du das, stoppt das Labor beim Neustart und nennt die Abweichung. Gibt es noch keine Messungen, kannst du stattdessen den Ordner `laeufe/<Plan>` löschen. Neu geladene Modelle und Updates von Ollama oder dem Grafiktreiber bemerkt es nicht. Führe deshalb während eines Laufs kein `ollama pull` aus.
-- Jedes Modell und jede Variante steht im Plan nur einmal. Für Wiederholungen bekommt jeder Durchgang einen eigenen Plannamen.
+- Wer Auflösung, Zeitlimit, eine Modelleinstellung oder den Text einer vorhandenen Variante ändert, gibt dem Plan einen neuen Namen. **Das Labor bemerkt solche Änderungen nicht.** Es überspringt vorhandene Messungen. Ohne neuen Namen bleiben die alten Antworten stehen oder mischen sich mit neuen. Soll der Name bleiben, lösche vorher die betroffenen Messdateien unter `laeufe/<Plan>`. Auch neu geladene Modelle und Updates von Ollama oder dem Grafiktreiber bemerkt das Labor nicht. Führe deshalb während eines Laufs kein `ollama pull` aus.
+- Modelle, Varianten und Belege dürfen jeweils nur einmal vorkommen. Für Wiederholungen bekommt jeder Durchgang einen eigenen Plannamen.
 
 ## Belege auswählen
 
@@ -74,16 +74,16 @@ Das Labor liest Prompts, Schemas und Modelleinstellungen einmal beim Start. Änd
 
 Es geht für jedes Modell eine Variante nach der anderen durch. Vor der ersten offenen Messung je Modell lädt es das Modell mit dem synthetischen Beleg SYN-19. Ist SYN-19 selbst zuerst an der Reihe, verwendet es SYN-01. Ein bereits vollständiger Lauf braucht keinen Aufwärmaufruf.
 
-Der Aufwärmaufruf zählt für die Auswertung nicht mit. Schlägt er fehl, zeigt das Labor eine Meldung und misst weiter. Die erste Messung kann dann länger dauern. Beim Fortsetzen wärmt es nur Modelle mit offenen Messungen erneut auf.
+Der Aufwärmaufruf selbst zählt nicht mit. Schlägt er fehl, zeigt das Labor eine Meldung und misst weiter. Die erste Messung kann dann länger dauern. Beim Fortsetzen wärmt das Labor nur Modelle mit offenen Messungen erneut auf.
 
-In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen der PDF bis zur Antwort dauerte. Die JSON-Prüfung folgt erst in der Auswertung. `umgebung.json` im Laufordner enthält Auflösung, Zeitlimit, Ollama-Version und die Anfragen mit Prompt, Schema und Modelleinstellungen. Grafikkarte und Treiber stehen in [katalog/messrechner.json](katalog/messrechner.json). Das Labor liest diese Datei nicht. Trage dort nach einem Treiberupdate den neuen Stand ein, `nvidia-smi` zeigt beides an. Den Speicherbedarf eines Modells zeigt `ollama ps`, solange es geladen ist. Dort steht auch, ob es ganz auf die Grafikkarte passt. Die [Systematik](SYSTEMATIK.md) erklärt die einzelnen Werte.
+In jeder neuen Messdatei steht unter `leistung`, wie lange der Weg vom Öffnen der PDF bis zur Antwort dauerte. Die JSON-Prüfung folgt erst in der Auswertung. Unter `anfrage` stehen Prompt, Schema und Modelleinstellungen. Auflösung und Zeitlimit stehen nur im Plan. Grafikkarte und Treiber stehen in [katalog/messrechner.json](katalog/messrechner.json). Das Labor liest diese Datei nicht. Trage dort nach einem Treiberupdate den neuen Stand ein, `nvidia-smi` zeigt beides an. Den Speicherbedarf eines Modells zeigt `ollama ps`, solange es geladen ist. Dort steht auch, ob es ganz auf die Grafikkarte passt. Die [Systematik](SYSTEMATIK.md) erklärt die einzelnen Werte.
 
 ### Zeiten in Excel lesen
 
 - **Messzeiten** zeigt jeden gespeicherten Modellaufruf einmal. Filtere nach `regulaer`, um die Aufrufe für die Zeitkennzahlen zu sehen. Ollama kann Teile der vorigen Anfrage wiederverwenden und dadurch schneller antworten. Das Labor erfasst nicht, bei welchen Aufrufen das der Fall war.
 - **Zeitübersicht** fasst die Aufrufe je Modell und Variante zusammen. Wähle in `seitenklasse` entweder `Gesamt` oder die gewünschte Seitenzahl. Spalten mit `bis_antwort` messen vom Öffnen der PDF bis zur Antwort, Spalten mit `inferenz` nur die Rechenzeit von Ollama ohne Laden. Die Spalte `sekunden_median` in der Rangliste enthält dagegen die Gesamtdauer laut Ollama und berücksichtigt alle Aufrufe mit einer Dauer.
 
-Ein technischer Fehler, ein Abbruch am Tokenlimit oder unbrauchbares JSON zählt als Fehlschlag. Fehlschläge und Aufrufe mit mehr als einem Verbindungsversuch gehen nicht in die Zeitkennzahlen ein. Eine Antwort kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.
+Technische Fehler, unbrauchbares JSON und Schemafehler zählen als Fehlschläge. Die Zeitübersicht schließt Fehlschläge und ältere Aufrufe mit mehreren Verbindungsversuchen aus Median und Mittelwert aus. Eine Antwort kann fachlich falsch sein und trotzdem eine reguläre Zeit liefern.
 
 ## Gut zu wissen
 
@@ -91,9 +91,11 @@ Ein technischer Fehler, ein Abbruch am Tokenlimit oder unbrauchbares JSON zählt
 - Fehlen noch Messungen, ist die Rangliste vorläufig. `gemessen` und `geplant` zeigen den Umfang je Variante. Vergleiche Quoten erst, wenn beide Zahlen überall gleich sind, denn eine Variante mit wenigen leichten Belegen kann sonst vorne stehen. Varianten ohne Messung fehlen in der Liste.
 - Beim erneuten Auswerten überschreibt das Labor den alten Bericht. Hast du alle Messungen einer Variante gelöscht, bleibt ihr altes Diagramm `felder_<Variante>.png` liegen.
 - `messungen_komplett` zählt Modellaufrufe mit acht richtigen Feldern. Ein Beleg kann bei fünf Modellen bis zu fünfmal zählen.
-- Ist Ollama nicht erreichbar, wartet das Programm und versucht es erneut. Die Wartezeit steht in [messen/ollama_aufruf.py](messen/ollama_aufruf.py).
+- Ist Ollama nicht erreichbar oder bricht die Verbindung ab, stoppt der Lauf. Starte Ollama und führe denselben Plan erneut aus. Der unterbrochene Beleg bleibt offen.
 - Meldet Ollama einen Fehler oder läuft das Zeitlimit ab, wird das gespeichert. Alle acht Felder zählen dann als „Technisch fehlend“. Zum Wiederholen die Messdatei unter `laeufe` löschen.
-- Am Tokenlimit bleibt die Teilantwort zur Fehlersuche erhalten. Sie erhält keine Treffer. Bei technischen Fehlern, ungültigem JSON oder fehlenden Feldern erklärt die Spalte `ursache` den Grund.
+- Die Auswertung prüft das Tokenlimit nicht eigens. Bricht eine Antwort dort ab, zählt sie in der Regel als ungültiges JSON. In der Messdatei steht dann `length` unter `stoppgrund`.
+- Die Antwort muss jeden der acht erwarteten Schlüssel genau einmal enthalten. Fehlende, zusätzliche oder doppelte Schlüssel machen die gesamte Antwort zum Schemafehler. Sie erhält keine Treffer. Die Spalte `ursache` nennt den Fehler. Ein Schlüssel mit `null` ist vorhanden und wird wie gewohnt bewertet.
+- `NaN`, `Infinity` und `-Infinity` sind als Zahlen unzulässig und machen die gesamte Antwort ungültig. In Anführungszeichen werden sie wie jeder andere Text bewertet.
 
 ## Ein Modell ergänzen
 
@@ -112,7 +114,7 @@ Unabhängig davon legt `format` fest, was Ollama bei der Antwort erzwingt. `sche
 python -m pytest
 ```
 
-Das startet alle Tests im Ordner `tests`. Sie prüfen an ausgewählten Fällen Schreibweisen, Feldurteile, Zeiten, den Stopp bei geänderten Bedingungen und eine kleine Auswertung mit Bericht. Am Ende steht, wie viele Tests bestanden sind. Schlägt einer fehl, zeigt pytest die betroffene Zeile mit den verglichenen Werten.
+Das startet alle Tests im Ordner `tests`. Sie prüfen an ausgewählten Fällen Schreibweisen, Feldurteile, Zeiten, den Abbruch ohne Ollama und eine kleine Auswertung mit Bericht. Am Ende steht, wie viele Tests bestanden sind. Schlägt einer fehl, zeigt pytest die betroffene Zeile mit den verglichenen Werten.
 
 Einen einzelnen Test startest du mit seinem Namen, zum Beispiel `python -m pytest -k test_betraege`.
 

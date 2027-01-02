@@ -1,7 +1,6 @@
-"""Startpunkt: befragt die Modelle und wertet danach die Messungen aus.
+"""Befragt die Modelle und wertet danach die gespeicherten Messungen aus.
 
-Start:  python main.py
-Was getestet wird, steht in versuchsplan.py.
+Der Aufruf python main.py startet den in versuchsplan.py gewählten Plan.
 """
 
 import auswerten.ablauf

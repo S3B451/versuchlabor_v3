@@ -80,11 +80,11 @@ def zeichne_rangliste(pfad, rangliste):
 
 
 def zeichne_felder(pfad, tabelle, variante, geplante_belege):
-    """Zeichnet eine Zeile je Modell und eine Spalte je Feld. Dunkel bedeutet viele Treffer."""
-    # 1. Nur die Feldvergleiche dieser Variante auswählen
+    """Zählt die Treffer je Modell und Feld und zeigt sie für eine Variante als Farbkarte."""
+    # 1. Je Modell die bereits gemessenen Belege der Variante zählen
     gehoert_zur_variante = tabelle["variante"] == variante
     auswahl = tabelle[gehoert_zur_variante]
-    # Jedes Modell kann bereits andere Belege gelesen haben.
+    # groupby trennt die Modelle. Bei einem Zwischenstand können sie unterschiedlich weit sein.
     je_modell = auswahl.groupby("modell")
     # nunique zählt je Modell jeden Beleg nur einmal.
     belege_je_modell = je_modell["beleg"].nunique()
@@ -96,7 +96,7 @@ def zeichne_felder(pfad, tabelle, variante, geplante_belege):
         index="modell", columns="feld", values="richtig", aggfunc="sum", sort=False
     )
 
-    # 3. Treffer als farbige Kästchen zeichnen
+    # 3. Absolute Trefferzahlen zeigen. Die Farbskala reicht bis zur geplanten Belegzahl.
     beschriftungen = []
     for modell in treffer.index:
         anzahl = belege_je_modell[modell]

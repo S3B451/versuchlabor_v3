@@ -2,17 +2,13 @@
 
 from dataclasses import dataclass
 
-# Diesen Stoppgrund meldet Ollama, wenn die Antwort am Tokenlimit abbricht.
-TOKENLIMIT = "length"
 
-
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
+# @dataclass fasst die Messwerte eines Aufrufs zusammen.
 # slots=True erlaubt nur diese Namen. Ein Tippfehler wie leistung.seite bricht sofort ab.
 # Zu Beginn ist noch nichts gemessen. Deshalb haben hier alle Felder einen Standardwert.
 @dataclass(slots=True)
 class Leistung:
     seiten: int | None = None
-    verbindungsversuche: int = 0
     pdf_sekunden: float | None = None
     bis_antwort_sekunden: float | None = None
     # Ab hier stehen die Angaben von Ollama. Die vier Dauern sind Nanosekunden.

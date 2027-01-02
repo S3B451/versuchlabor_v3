@@ -1,7 +1,6 @@
 """Schickt eine Anfrage an Ollama und wartet auf die Antwort."""
 
 import copy
-import time
 from dataclasses import dataclass
 
 import httpx
@@ -9,12 +8,10 @@ import ollama
 
 import messwerte
 
-ADRESSE = "http://127.0.0.1:11434"
 MODELL_GELADEN_HALTEN = "10m"
-WARTEZEIT_SEKUNDEN = 30
 
 
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
+# @dataclass bündelt die Anfrage und das Ergebnis eines einzelnen Modellaufrufs.
 @dataclass
 class Messung:
     anfrage: dict
@@ -27,50 +24,38 @@ class Messung:
 
 
 def befrage_modell(verbindung, anfrage, bilder) -> Messung:
-    """Liefert die Antwort oder den technischen Fehler mit den verfügbaren Messwerten."""
+    """Fragt das Modell einmal ab und erfasst auch Zeitüberschreitungen und Ollama-Fehler."""
     # 1. Bilder in eine Kopie der Nachrichten einfügen
     # deepcopy kopiert auch die Dictionaries innerhalb der Liste.
-    # Deshalb bleibt die Anfrage unverändert und wird ohne Bilder gespeichert.
+    # Sonst würden die Bilder in der Anfrage für den nächsten Beleg und in der Messdatei stehen.
     nachrichten = copy.deepcopy(anfrage["messages"])
+    # [-1] wählt die letzte Nachricht. Sie gehört bei allen Formaten zur Rolle „user“.
     nachrichten[-1]["images"] = bilder
 
-    # 2. Anfrage senden, bis eine Antwort oder ein Fehler vorliegt
+    # 2. Die Anfrage einmal senden. Bei Verbindungsabbruch bleibt der Beleg offen.
     leistung = messwerte.Leistung()
-    ollama_antwort = None
-    fehler = None
-    while ollama_antwort is None and fehler is None:
-        leistung.verbindungsversuche += 1
-        try:
-            # chat wartet, bis die Antwort vollständig ist oder das Zeitlimit abläuft.
-            ollama_antwort = verbindung.chat(
-                model=anfrage["model"],
-                messages=nachrichten,
-                options=anfrage["options"],
-                format=anfrage["format"],
-                think=anfrage["think"],
-                # Das Modell bleibt geladen, damit die nächste Anfrage schneller beginnt.
-                keep_alive=MODELL_GELADEN_HALTEN,
-            )
-        # Ollama braucht zu lange oder meldet einen Fehler: festhalten und weitermachen.
-        except (httpx.TimeoutException, ollama.ResponseError) as ursache:
-            # __name__ liefert die Art des Fehlers als Text, zum Beispiel ReadTimeout.
-            fehler = f"{type(ursache).__name__}: {ursache}"
-        # Ollama ist nicht da: warten und noch einmal versuchen.
-        except (ConnectionError, httpx.TransportError):
-            print(f"Ollama ist nicht erreichbar. Neuer Versuch in {WARTEZEIT_SEKUNDEN} Sekunden.")
-            time.sleep(WARTEZEIT_SEKUNDEN)
-
-    # 3. Bei einem Fehler gibt es weder eine Antwort noch Angaben von Ollama
-    if fehler is not None:
+    try:
+        # chat wartet, bis die Antwort vollständig ist oder das Zeitlimit abläuft.
+        ollama_antwort = verbindung.chat(
+            model=anfrage["model"],
+            messages=nachrichten,
+            options=anfrage["options"],
+            format=anfrage["format"],
+            think=anfrage["think"],
+            # Das Modell bleibt geladen, damit die nächste Anfrage schneller beginnt.
+            keep_alive=MODELL_GELADEN_HALTEN,
+        )
+    except (httpx.TimeoutException, ollama.ResponseError) as ursache:
+        # __name__ liefert die Art des Fehlers als Text, zum Beispiel ReadTimeout.
         return Messung(
             anfrage=anfrage,
             antwort=None,
             stoppgrund=None,
-            fehler=fehler,
+            fehler=f"{type(ursache).__name__}: {ursache}",
             leistung=leistung,
         )
 
-    # 4. Die Angaben von Ollama unverändert übernehmen
+    # 3. Die Angaben von Ollama unverändert übernehmen
     leistung.total_duration = ollama_antwort.total_duration
     leistung.load_duration = ollama_antwort.load_duration
     leistung.prompt_eval_duration = ollama_antwort.prompt_eval_duration
@@ -85,16 +70,3 @@ def befrage_modell(verbindung, anfrage, bilder) -> Messung:
         fehler=None,
         leistung=leistung,
     )
-
-
-def oeffne_verbindung(plan):
-    """Öffnet die Verbindung zu Ollama. Alle Aufrufe eines Laufs nutzen dieselbe."""
-    # Das Öffnen dauert etwa eine Viertelsekunde. Sie soll nicht in jeder Messung stecken.
-    return ollama.Client(host=ADRESSE, timeout=plan.zeitlimit_sekunden)
-
-
-def lies_ollama_version():
-    """Fragt die Version des lokalen Servers ab."""
-    # get ruft eine Adresse ab wie ein Browser. json liest das Dictionary aus der Antwort.
-    antwort = httpx.get(f"{ADRESSE}/api/version")
-    return antwort.json()["version"]

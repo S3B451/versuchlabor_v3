@@ -19,11 +19,10 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [belegauswahl.py](belegauswahl.py) | Legt die Belege eines Laufs fest, prüft Plan und Eingabedateien und speichert die Auswahl | `pymupdf` |
 | [dateien.py](dateien.py) | Kennt alle Ordner und Dateipfade und liest und schreibt JSON | |
 | [messwerte.py](messwerte.py) | Beschreibt, was `messen` über einen Aufruf speichert und `auswerten` wieder liest | |
-| **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1**: wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | |
-| [messen/laufumgebung.py](messen/laufumgebung.py) | Speichert Auflösung, Zeitlimit, Ollama-Version und Anfragen und stoppt einen Neustart unter anderen Bedingungen | |
+| **[messen/ablauf.py](messen/ablauf.py)** | **Schritt 1** erstellt einen Ollama-Client für den Lauf, wärmt Modelle auf, misst die Zeit bis zur Antwort und speichert jede Messung | `ollama` |
 | [messen/pdf_bilder.py](messen/pdf_bilder.py) | Wandelt einen Beleg in Bilder um | `pymupdf` |
 | [messen/anfragebau.py](messen/anfragebau.py) | Baut die Nachrichten nach `nachrichtenformat` aus dem [Modellkatalog](katalog/modelle.json) und setzt das Ausgabeformat nach `format` | |
-| [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Öffnet die Verbindung, schickt Anfragen und liest Zeiten, Tokens und die Version von Ollama | `ollama`, `httpx` |
+| [messen/ollama_aufruf.py](messen/ollama_aufruf.py) | Schickt Anfragen und liest Zeiten und Tokens von Ollama | `ollama`, `httpx` |
 | [katalog/messrechner.json](katalog/messrechner.json) | Hält Grafikkarte und Treiber des Messrechners fest. Reine Dokumentation, kein Code liest sie. | |
 | **[auswerten/ablauf.py](auswerten/ablauf.py)** | **Schritt 2**: vergleicht die Messungen mit den Referenzwerten | `pandas` |
 | [auswerten/laden.py](auswerten/laden.py) | Lädt Messungen und Referenzwerte | |
@@ -34,7 +33,7 @@ versuchsplan.py  →  main.py  →  1. messen/ablauf.py     →  laeufe/<Name>  
 | [auswerten/bericht.py](auswerten/bericht.py) | Schreibt Excel-Datei und Diagramme | `pandas`, `seaborn`, `matplotlib`, `xlsxwriter` |
 | [tests/test_bewertung.py](tests/test_bewertung.py) | Prüft Beträge, Schreibweisen, Feldurteile und exakte Treffer | |
 | [tests/test_messwerte.py](tests/test_messwerte.py) | Prüft Leistungswerte und Zeitkennzahlen | `pytest` |
-| [tests/test_ablauf.py](tests/test_ablauf.py) | Prüft den Stopp bei geänderten Bedingungen und eine kleine Auswertung mit Bericht | `pytest` |
+| [tests/test_ablauf.py](tests/test_ablauf.py) | Prüft den Abbruch ohne Ollama und eine kleine Auswertung mit Bericht | `pytest` |
 | [tests/testhilfen.py](tests/testhilfen.py) | Stellt den Tests eine Beispielmessung bereit | |
 | [pytest.ini](pytest.ini) | Sorgt dafür, dass die Tests die Dateien im Hauptordner finden | `pytest` |
 
@@ -54,15 +53,15 @@ Der Pfad nennt Lauf, Variante, Modell und Beleg: `laeufe/vergleich01/G/qwen3.5/S
 |---|---|
 | `anfrage` | Modell, Nachrichten ohne Bilder, Optionen, Ausgabeformat und Einstellung für das Denken |
 | `antwort` | Der Text des Modells, nach einem technischen Fehler `null` |
-| `stoppgrund` | Ollama meldet `stop` bei regulärem Ende und `length` am Tokenlimit. Fehlt die Angabe, bleibt sie unbekannt. |
+| `stoppgrund` | Ollama meldet `stop` bei regulärem Ende und `length` am Tokenlimit. Die Auswertung liest diese Angabe nicht. |
 | `fehler` | Die Fehlermeldung, sonst `null` |
 | `leistung` | Einzelwerte zum Aufruf |
 
 Die Messdatei enthält entweder einen Antworttext oder eine Fehlermeldung.
 
-Steht unter `antwort` der Text `{}`, hat das Modell keinen der acht Schlüssel geliefert. Alle acht Felder zählen als technisch fehlend.
+`bewertung.lies_antwort` bricht das Einlesen der Antwort beim ersten doppelten Schlüssel (Schemafehler) oder bei `NaN`, `Infinity` und `-Infinity` ohne Anführungszeichen (ungültiges JSON) ab. Anschließend prüft die Funktion bei lesbaren Objekten, ob Schlüssel aus `FELDER` fehlen oder weitere hinzukommen. Beides zählt als Schemafehler. Die Reihenfolge ist beliebig und ein Schlüssel mit `null` gilt als vorhanden.
 
-Bei einem Tokenabbruch bleibt der Text in der Messdatei erhalten. Die Auswertung zählt alle acht Felder als technisch fehlend.
+Bei einem Schemafehler oder ungültigem JSON gelten alle acht Felder als technisch fehlend. Die Spalte `ursache` nennt den Grund.
 
 Die Dauer in der Rangliste stammt von Ollama. In der ersten Versuchsreihe maß das aufrufende Programm die Zeit. Beim Vergleich mit dem Bericht in `ergebnisse/archiv900` ist dieser Unterschied wichtig.
 
@@ -76,8 +75,7 @@ Die Felder stehen in der Dataclass `Leistung` in `messwerte.py`. `messen` trägt
 |---|---|
 | `seiten` | Anzahl der PDF-Seiten |
 | `pdf_sekunden` | Dauer der Umwandlung aller Seiten in Bilder |
-| `bis_antwort_sekunden` | Vom Öffnen der PDF bis zur Antwort oder zum Abbruch, einschließlich Verbindungsversuchen und Wartezeiten. Prompt, Schema und die Verbindung zu Ollama stehen dann schon bereit. Die spätere JSON-Prüfung ist ausgeschlossen. |
-| `verbindungsversuche` | Anzahl der Aufrufversuche einschließlich des ersten |
+| `bis_antwort_sekunden` | Vom Öffnen der PDF bis zur Antwort oder zum Abbruch. Prompt, Schema und die Verbindung zu Ollama stehen dann schon bereit. Die spätere JSON-Prüfung ist ausgeschlossen. |
 | `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration` | Unveränderte Ollama-Zeiten in Nanosekunden für Gesamtdauer, Laden, Eingabe und Ausgabe |
 | `prompt_eval_count`, `eval_count` | Eingabe- und Ausgabetokens |
 
@@ -85,14 +83,14 @@ Die eigenen Dauern stammen aus einer monotonen Uhr. Bei technischen Fehlern blei
 
 ## Zeitkennzahlen im Bericht
 
-Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf erscheint einmal in `Messzeiten`.
+Die Feldvergleiche und die Zeitzeile verwenden dasselbe Ergebnis aus `bewertung.pruefe_messung`. Jeder Aufruf erscheint einmal in `Messzeiten`. Für ältere Messungen übernimmt die Auswertung `verbindungsversuche` aus der Datei. Neue Messungen haben immer genau einen Versuch.
 
 - `inferenz_sekunden` ergibt sich aus `(total_duration - load_duration) / 1_000_000_000`. Fehlt eine Angabe, bleibt die Inferenzzeit leer.
 - `kontext_prozent` ist der Anteil der Eingabe- und Ausgabetokens am angeforderten Kontextfenster `anfrage.options.num_ctx`.
-- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Nur reguläre Aufrufe mit dem jeweiligen Zeitwert zählen für Median und Mittelwert. Regulär ist ein Aufruf ohne Fehlschlag, der beim ersten Verbindungsversuch gelang.
+- `Zeitübersicht` zeigt je Modell und Variante die Gesamtwerte und die vertretenen Seitenklassen (1, 2–3, 4–10 oder über 10). Für Median und Mittelwert zählen erfolgreiche Aufrufe beim ersten Verbindungsversuch.
 
 ## Angaben je Lauf
 
-`laeufe/<Plan>/umgebung.json` enthält Auflösung, Zeitlimit, Ollama-Serverversion und unter `anfragen` für jedes Modell und jede Variante die Anfrage ohne Bilder. Die Datei entsteht beim ersten Start, bevor das erste Modell geladen wird. Dafür muss Ollama laufen. Grafikkarte und Treiber stehen von Hand eingetragen in [katalog/messrechner.json](katalog/messrechner.json).
+Auflösung und Zeitlimit stehen im Plan in `versuchsplan.py`. Die Anfrage ohne Bilder steht in jeder Messdatei unter `anfrage`. Grafikkarte und Treiber stehen von Hand eingetragen in [katalog/messrechner.json](katalog/messrechner.json).
 
-Beim Neustart vergleicht das Labor Auflösung, Zeitlimit und Anfragen mit dem Plan und dem Katalog. Weicht etwas ab, stoppt der Lauf. Neue Modelle und Varianten sind erlaubt und werden unter `anfragen` nachgetragen. Die Ollama-Version bleibt die vom ersten Start. Ob Ollama oder ein Modell inzwischen aktualisiert wurde, prüft das Labor nicht.
+Das Labor vergleicht diese Angaben beim Neustart nicht. Neue Modelle und Varianten dürfen im selben Plan dazukommen. Nach jeder anderen Änderung braucht der Plan einen neuen Namen.

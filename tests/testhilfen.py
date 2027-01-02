@@ -15,7 +15,6 @@ def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
     """Simuliert einen ungestörten Aufruf für drei Seiten, der zwei Sekunden dauert."""
     leistung = messwerte.Leistung(
         seiten=3,
-        verbindungsversuche=1,
         pdf_sekunden=0.3,
         bis_antwort_sekunden=2,
         total_duration=1_500_000_000,
@@ -30,9 +29,9 @@ def erstelle_testmessung(antwort) -> laden.GespeicherteMessung:
         beleg="SYN-01",
         variante="G",
         antwort=antwort,
-        stoppgrund="stop",
         fehler=None,
         leistung=leistung,
+        verbindungsversuche=1,
         kontextfenster=1000,
     )
 
@@ -43,7 +42,7 @@ def speichere_testmessung(plan, messung):
     messinhalt = {
         "anfrage": {"options": {"num_ctx": messung.kontextfenster}},
         "antwort": messung.antwort,
-        "stoppgrund": messung.stoppgrund,
+        "stoppgrund": "stop",
         "fehler": messung.fehler,
         "leistung": asdict(messung.leistung),
     }

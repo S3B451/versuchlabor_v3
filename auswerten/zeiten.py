@@ -7,7 +7,7 @@ import pandas
 NANOSEKUNDEN_JE_SEKUNDE = 1_000_000_000
 
 
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
+# @dataclass bündelt die Angaben für eine Zeile im Blatt „Messzeiten“.
 @dataclass
 class Messzeit:
     modell: str
@@ -35,9 +35,8 @@ class Messzeit:
 def erstelle_messzeit(messung, gelesene_antwort):
     """Überträgt die Leistungswerte eines Aufrufs in eine Zeile des Blatts Messzeiten."""
     leistung = messung.leistung
-    # Nur ungestörte Aufrufe zählen für die Zeitkennzahlen. Ab dem zweiten
-    # Verbindungsversuch enthält die Dauer auch die Wartezeit auf Ollama.
-    regulaer = gelesene_antwort.fehler is None and leistung.verbindungsversuche == 1
+    # Bei älteren Messungen mit mehreren Versuchen enthält die Dauer auch die Wartezeit.
+    regulaer = gelesene_antwort.fehler is None and messung.verbindungsversuche == 1
     return Messzeit(
         modell=messung.modell,
         variante=messung.variante,
@@ -46,7 +45,7 @@ def erstelle_messzeit(messung, gelesene_antwort):
         seitenklasse=bestimme_seitenklasse(leistung.seiten),
         regulaer=regulaer,
         ursache=gelesene_antwort.fehler,
-        verbindungsversuche=leistung.verbindungsversuche,
+        verbindungsversuche=messung.verbindungsversuche,
         bis_antwort_sekunden=leistung.bis_antwort_sekunden,
         pdf_sekunden=leistung.pdf_sekunden,
         ollama_sekunden=berechne_sekunden(leistung.total_duration),
@@ -69,14 +68,14 @@ def berechne_sekunden(nanosekunden) -> float | None:
 
 
 def berechne_inferenz_sekunden(leistung) -> float | None:
-    """Zieht die Ladezeit von der Gesamtdauer ab. Übrig bleibt die Rechenzeit des Modells."""
+    """Berechnet die Inferenzzeit als Ollama-Gesamtdauer abzüglich der Ladezeit."""
     if leistung.total_duration is None or leistung.load_duration is None:
         return None
     return berechne_sekunden(leistung.total_duration - leistung.load_duration)
 
 
 def berechne_kontext_prozent(leistung, kontextfenster) -> float | None:
-    """Berechnet, wie voll das Kontextfenster war. 200 von 1.000 Tokens ergeben 20 Prozent."""
+    """Berechnet den Anteil der Ein- und Ausgabetokens am angeforderten Kontextfenster."""
     if leistung.prompt_eval_count is None or leistung.eval_count is None:
         return None
     if kontextfenster is None or kontextfenster == 0:
@@ -98,7 +97,7 @@ def bestimme_seitenklasse(seiten):
 
 def erstelle_uebersicht(tabelle):
     """Zählt je Modell und Variante alle Aufrufe und fasst die regulären Zeiten zusammen."""
-    # 1. Jeden Aufruf zweimal aufführen: unter „Gesamt“ und unter seiner Seitenklasse
+    # 1. Jeden Aufruf einmal für „Gesamt“ und einmal für seine Seitenklasse zählen
     # assign kopiert die Tabelle und trägt in der Kopie überall „Gesamt“ ein.
     gesamt = tabelle.assign(seitenklasse="Gesamt")
     # concat hängt beide Tabellen untereinander.

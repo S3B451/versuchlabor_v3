@@ -3,10 +3,13 @@
 import time
 from dataclasses import asdict
 
+import ollama
+
 import belegauswahl
 import dateien
-import messwerte
-from messen import anfragebau, laufumgebung, ollama_aufruf, pdf_bilder
+from messen import anfragebau, ollama_aufruf, pdf_bilder
+
+OLLAMA_ADRESSE = "http://127.0.0.1:11434"
 
 
 def messe_modelle(plan):
@@ -14,17 +17,11 @@ def messe_modelle(plan):
     # 1. Belege und Anfragen festlegen
     belege = belegauswahl.lege_belege_fest(plan)
     anfragen = anfragebau.erstelle_anfragen(plan)
-
-    # 2. Einen Neustart nur unter denselben Bedingungen erlauben
-    if dateien.bestimme_umgebungsdatei(plan).is_file():
-        laufumgebung.pruefe_versuchsbedingungen(plan, anfragen)
-    else:
-        laufumgebung.speichere_umgebung(plan, anfragen)
     print(f"Der Lauf {plan.name} startet. Ausgewählte Belege: {len(belege)}.")
 
-    # 3. Ein Modell nach dem anderen messen
-    # with schließt die Verbindung am Ende des Blocks, auch wenn das Programm abbricht.
-    with ollama_aufruf.oeffne_verbindung(plan) as verbindung:
+    # 2. Ein Modell nach dem anderen messen
+    # Alle Modelle teilen sich einen Client. with schließt ihn auch bei einem Fehler.
+    with ollama.Client(host=OLLAMA_ADRESSE, timeout=plan.zeitlimit_sekunden) as verbindung:
         for modell in plan.modelle:
             messe_offene_belege(
                 plan=plan, modell=modell, belege=belege, verbindung=verbindung, anfragen=anfragen
@@ -47,7 +44,7 @@ def messe_offene_belege(plan, modell, belege, verbindung, anfragen):
             if messdatei.exists():
                 continue
 
-            # 2. Das Modell vorab laden, damit die Ladezeit nicht in der ersten Messung steckt
+            # 2. Vor dem ersten offenen Beleg je Modell einmal aufwärmen
             if not aufgewaermt:
                 waerme_modell_auf(
                     plan=plan, modell=modell, beleg=beleg, verbindung=verbindung, anfrage=anfrage
@@ -59,7 +56,7 @@ def messe_offene_belege(plan, modell, belege, verbindung, anfragen):
             messung = messe_beleg(plan=plan, pdf=pdf, verbindung=verbindung, anfrage=anfrage)
             # JSON kennt keine Dataclasses. asdict macht aus der Messung ein Dictionary.
             dateien.speichere_json(messdatei, asdict(messung))
-            print(f"{modell}, {beleg}, Variante {variante}: {beschreibe_stand(messung)}")
+            print(f"{modell}, {beleg}, Variante {variante}: Messung gespeichert.")
 
 
 def waerme_modell_auf(plan, modell, beleg, verbindung, anfrage):
@@ -70,7 +67,7 @@ def waerme_modell_auf(plan, modell, beleg, verbindung, anfrage):
         aufwaermbeleg = "SYN-01"
     print(f"{modell} wird mit {aufwaermbeleg} aufgewärmt.")
 
-    # 2. Wie bei einer Messung vorgehen. Die Antwort brauchen wir nicht.
+    # 2. Den Aufwärmbeleg wie einen normalen Beleg verarbeiten, aber nichts speichern
     pdf = dateien.SYNTHETISCHE_BELEGE / f"{aufwaermbeleg}.pdf"
     aufwaermung = messe_beleg(plan=plan, pdf=pdf, verbindung=verbindung, anfrage=anfrage)
 
@@ -84,13 +81,13 @@ def waerme_modell_auf(plan, modell, beleg, verbindung, anfrage):
 
 def messe_beleg(plan, pdf, verbindung, anfrage) -> ollama_aufruf.Messung:
     """Misst einen Beleg vom Öffnen der PDF bis zur Antwort des Modells."""
-    # 1. PDF in Bilder umwandeln und dabei die Uhr starten
+    # 1. Die Uhr vor der PDF-Umwandlung starten. Die Anfrage ohne Bilder steht schon bereit.
     # perf_counter ist eine Stoppuhr. Sie läuft unabhängig von der Uhrzeit des Rechners.
     start = time.perf_counter()
     bilder = pdf_bilder.wandle_beleg_um(pdf, plan.aufloesung_dpi)
     pdf_sekunden = time.perf_counter() - start
 
-    # 2. Modell befragen
+    # 2. Bis zur Antwort oder zum gespeicherten Fehler messen. Die JSON-Prüfung folgt später.
     messung = ollama_aufruf.befrage_modell(verbindung, anfrage, bilder)
     bis_antwort_sekunden = time.perf_counter() - start
 
@@ -100,11 +97,3 @@ def messe_beleg(plan, pdf, verbindung, anfrage) -> ollama_aufruf.Messung:
     leistung.pdf_sekunden = pdf_sekunden
     leistung.bis_antwort_sekunden = bis_antwort_sekunden
     return messung
-
-
-def beschreibe_stand(messung):
-    if messung.stoppgrund == messwerte.TOKENLIMIT:
-        return "Tokenlimit erreicht. Die Teilantwort bleibt zur Fehlersuche erhalten."
-    if messung.fehler is not None:
-        return f"Fehler gespeichert. {messung.fehler}"
-    return "Antwort gespeichert."

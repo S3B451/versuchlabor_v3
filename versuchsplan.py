@@ -11,7 +11,7 @@ def waehle_plan():
     return vergleich01
 
 
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
+# @dataclass erzeugt unter anderem die Methode, die beim Anlegen des Plans die Felder setzt.
 @dataclass
 class Versuchsplan:
     # Der Name bestimmt die Ordner laeufe/<name> und ergebnisse/<name>.
@@ -21,8 +21,8 @@ class Versuchsplan:
     modelle: list[str]
     # "synthetisch" nutzt den bisherigen Bestand. Andere Batches liegen in eingaben/<batch>.
     batch: str
-    # None wählt alle PDFs aus. Sonst stehen hier Dateinamen ohne Endung,
-    # beim Batch "synthetisch" die Nummern (4 für SYN-04).
+    # None wählt beim ersten Start alle PDFs aus. Danach gilt die gespeicherte Auswahl.
+    # Eine Liste enthält Dateinamen ohne Endung, bei "synthetisch" Nummern (4 für SYN-04).
     belege: list[int] | list[str] | None
     aufloesung_dpi: int
     zeitlimit_sekunden: int
@@ -31,7 +31,9 @@ class Versuchsplan:
 # range zählt von 1 bis 20, denn die obere Grenze gehört nicht dazu. list macht daraus eine Liste.
 ALLE_BELEGE = list(range(1, 21))
 
-# prompt und schemaverwaltung ist ganz gut. kann man das optimieren? wieso brauchen wir ein schema und ein template?
+# Lässt sich die Verwaltung von Prompts und Schemata vereinfachen?
+# Warum braucht NuExtract neben dem Schema auch eine Vorlage?
+
 # Die drei besten Varianten der ersten Versuchsreihe im direkten Vergleich
 vergleich01 = Versuchsplan(
     name="vergleich01",

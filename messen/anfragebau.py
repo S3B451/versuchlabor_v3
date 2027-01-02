@@ -7,7 +7,7 @@ from pathlib import Path
 import dateien
 
 
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
+# @dataclass bündelt die Einstellungen eines Modells in benannten Feldern.
 @dataclass
 class Modelleinstellungen:
     # Unter diesem Namen kennt Ollama das Modell.
@@ -26,7 +26,7 @@ class Bausteine:
     systemtext: str
     prompt: str
     schema: dict
-    # Nur NuExtract liest diese Datei. Die Vorlage gehört zur Variante des Schemas.
+    # Nur für NuExtract laden wir die Vorlage aus dem Ordner des Schemas.
     vorlagendatei: Path
 
 
@@ -52,7 +52,7 @@ def erstelle_anfrage(modell, variante):
     else:
         nachrichten = erstelle_nachrichten(bausteine)
 
-    # 3. Festlegen, welche Ausgabe Ollama erzwingt
+    # 3. Die Ausgabevorgabe für Ollama unabhängig vom Nachrichtenformat wählen
     # Auch NuExtract bekommt hier das Schema, zusätzlich zur Vorlage in den Nachrichten.
     if einstellungen.ausgabeformat == "schema":
         format_fuer_ollama = bausteine.schema
@@ -136,10 +136,12 @@ def erstelle_nuextract_nachrichten(bausteine):
     ]
 
 
-def verdichte_json(inhalt):  # vielleicht als schalter.. oder reagioeren die modelle nicht darauf?
+def verdichte_json(inhalt):
     """Schreibt JSON in eine Zeile und spart Leerzeichen zwischen den Einträgen.
 
     Aus {"type": "object"} wird '{"type":"object"}'.
     """
+    # Ändert die kompakte Schreibweise die Antworten der Modelle?
+    # Falls ja, lohnt sich dafür ein Schalter im Versuch?
     # separators legt die Trennzeichen fest. Sonst stünde hinter jedem ein Leerzeichen.
     return json.dumps(inhalt, ensure_ascii=False, separators=(",", ":"))

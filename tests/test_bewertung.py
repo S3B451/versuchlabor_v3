@@ -1,8 +1,10 @@
 """Prüft, ob Schreibweisen richtig angeglichen und Felder richtig beurteilt werden."""
 
-import messwerte
+import json
+
 import versuchsplan
-from auswerten import ablauf, bewertung, laden, normalisierung
+from auswerten import ablauf, bewertung, normalisierung
+from tests import testhilfen
 
 
 def test_betraege():
@@ -16,8 +18,11 @@ def test_betraege():
     assert normalisierung.vereinheitliche_betrag("132,69 + 19 %") == "132,69 + 19 %"
 
     # Die Anführungszeichen in der Antwort entscheiden über die Bedeutung des Punkts.
-    als_text = bewertung.lies_antwort('{"Betrag_Brutto": "18.445"}')
-    als_zahl = bewertung.lies_antwort('{"Betrag_Brutto": 18.445}')
+    ausgabe = json.loads(testhilfen.VOLLSTAENDIGE_ANTWORT)
+    ausgabe["Betrag_Brutto"] = "18.445"
+    als_text = bewertung.lies_antwort(json.dumps(ausgabe))
+    ausgabe["Betrag_Brutto"] = 18.445
+    als_zahl = bewertung.lies_antwort(json.dumps(ausgabe))
     assert normalisierung.vereinheitliche_betrag(als_text.ausgabe["Betrag_Brutto"]) == "18445.00"
     assert normalisierung.vereinheitliche_betrag(als_zahl.ausgabe["Betrag_Brutto"]) == "18.445"
 
@@ -63,27 +68,59 @@ def test_antworten():
         assert gelesene_antwort.fehler is not None, antwort
         assert gelesene_antwort.ausgabe == {}, antwort
 
-    # Auch eine lesbare Teilantwort darf am Tokenlimit keinen Treffer erhalten.
-    teilantwort = bewertung.pruefe_messung(
-        antwort='{"IBAN": null}', fehler=None, stoppgrund="length"
-    )
-    assert teilantwort.fehler == "Tokenlimit erreicht"
-    assert teilantwort.ausgabe == {}
+
+def test_fehlender_schluessel():
+    """Prüft, dass auch bei leerem Referenzwert ein fehlender Schlüssel alle Treffer kostet."""
+    ausgabe = json.loads(testhilfen.VOLLSTAENDIGE_ANTWORT)
+    del ausgabe["Leistungsdatum_bis"]
+    messung = testhilfen.erstelle_testmessung(json.dumps(ausgabe))
+    antwort = bewertung.lies_antwort(messung.antwort)
+    assert antwort.fehler == "Schemafehler. Schlüssel „Leistungsdatum_bis“ fehlt."
+    for vergleich in ablauf.vergleiche_felder(versuchsplan.funktionstest, messung, antwort):
+        assert vergleich.ursache == antwort.fehler
+        assert not vergleich.richtig
+        assert not vergleich.exakt
+
+
+def test_zusaetzlicher_schluessel():
+    """Prüft, dass auch ein zusätzlicher Schlüssel mit null die Antwort ungültig macht."""
+    ausgabe = json.loads(testhilfen.VOLLSTAENDIGE_ANTWORT)
+    ausgabe["Kommentar"] = None
+    antwort = bewertung.lies_antwort(json.dumps(ausgabe))
+    assert antwort.fehler == "Schemafehler. Zusätzlicher Schlüssel „Kommentar“."
+    assert antwort.ausgabe == {}
+
+
+def test_doppelter_schluessel():
+    """Prüft, dass auch zwei gleiche Werte für denselben Schlüssel unzulässig sind."""
+    # replace fügt die zweite IBAN direkt im Text ein. Ein Dictionary könnte nur eine speichern.
+    doppelte_iban = testhilfen.VOLLSTAENDIGE_ANTWORT.replace("{", '{"IBAN": null, ', 1)
+    antwort = bewertung.lies_antwort(doppelte_iban)
+    assert antwort.fehler == "Schemafehler. Doppelter Schlüssel „IBAN“."
+    assert antwort.ausgabe == {}
+
+
+def test_ungueltige_json_zahlen():
+    """Unterscheidet unzulässige Zahlen von gleichlautenden Texten."""
+    ausgabe = json.loads(testhilfen.VOLLSTAENDIGE_ANTWORT)
+    for wert in ["NaN", "Infinity", "-Infinity"]:
+        ausgabe["Betrag_Brutto"] = wert
+        als_text = json.dumps(ausgabe)
+        assert bewertung.lies_antwort(als_text).fehler is None
+
+        ohne_anfuehrungszeichen = als_text.replace(f'"{wert}"', wert)
+        antwort = bewertung.lies_antwort(ohne_anfuehrungszeichen)
+        assert antwort.fehler == f"Ungültiges JSON. {wert} ist keine zulässige Zahl."
+        assert antwort.ausgabe == {}
 
 
 def test_exakte_treffer():
     """Unterscheidet bei SYN-01 exakte Treffer von Treffern nach dem Vereinheitlichen."""
-    # 1. Beide Referenzwerte für den Leistungszeitraum sind leer. Das Modell liefert nur einen.
-    messung = laden.GespeicherteMessung(
-        modell="testmodell",
-        beleg="SYN-01",
-        variante="G",
-        antwort='{"Leistungsdatum_von": null, "Betrag_Brutto": 132.69}',
-        stoppgrund="stop",
-        fehler=None,
-        leistung=messwerte.Leistung(),
-        kontextfenster=None,
-    )
+    # 1. Beide Referenzwerte für den Leistungszeitraum sind leer. Das Modell füllt einen aus.
+    ausgabe = json.loads(testhilfen.VOLLSTAENDIGE_ANTWORT)
+    ausgabe["Leistungsdatum_bis"] = "08.07.2026"
+    ausgabe["Betrag_Brutto"] = 132.69
+    messung = testhilfen.erstelle_testmessung(json.dumps(ausgabe))
 
     # 2. Jeden Vergleich über seinen Feldnamen nachschlagen
     je_feld = {}

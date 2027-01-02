@@ -68,10 +68,11 @@ Außerdem gilt:
 
 Diese Stellen bleiben so, auch wenn sie von einer Regel oben oder vom Leitfaden abweichen:
 
-- `bewertung.lies_antwort` bekommt nur den Antworttext, nicht die ganze Messung. Fehler und Stoppgrund prüft vorher `pruefe_messung`. So lassen sich beide Schritte einzeln testen.
+- `bewertung.lies_antwort` bekommt nur den Antworttext, nicht die ganze Messung. Einen technischen Fehler prüft vorher `pruefe_messung`. So lassen sich beide Schritte einzeln testen.
 - `normalisierung.vereinheitliche` prüft mit `isinstance`, ob die IBAN eine Liste ist. Modelle liefern manchmal einen einzelnen Text. Bei einer Zahl würde die Auswertung sonst abstürzen.
-- `belegauswahl.pruefe_eingaben` prüft Plan und Belege vor dem Messen, `laufumgebung.pruefe_versuchsbedingungen` vergleicht bei einem Neustart mit den Bedingungen vom ersten Start. Beide brechen mit einer Meldung ab. Ohne sie fielen eine unlesbare PDF oder vermischte Bedingungen erst nach Stunden oder gar nicht auf.
-- `umgebung.json` und `belege.json` bleiben beim Lesen Dictionaries. Bei so wenigen Werten brächte eine Dataclass nur mehr Zeilen.
+- `belegauswahl.pruefe_eingaben` prüft Plan und Belege vor dem Messen und bricht mit einer Meldung ab. Ohne diese Prüfung fiele eine unlesbare PDF erst nach Stunden auf.
+- `belege.json` bleibt beim Lesen ein Dictionary. Bei zwei Werten brächte eine Dataclass nur mehr Zeilen.
+- Das Labor prüft beim Neustart nicht, ob sich Prompt, Schema, Modelleinstellungen, Auflösung oder Zeitlimit geändert haben. Der Nutzer legt das selbst fest und vergibt dann einen neuen Plannamen.
 - `messwerte.Leistung` hat Standardwerte. Vor dem Aufruf ist noch nichts gemessen. Ohne Standardwerte müsste jedes Feld ein zweites Mal mit `None` dastehen.
 - Testfunktionen beginnen mit `test_` statt mit einem Verb. Nur so findet pytest sie. Die Dateien in `tests/` dürfen `messen` und `auswerten` importieren.
 - `main.py` startet auch bei einem Import sofort. So bleibt die Datei ein einfacher Ablauf. Importiere sie deshalb nirgends.
@@ -124,7 +125,7 @@ Unter Linux kann Ruff zusätzlich `EXE002` melden. Das liegt an den Dateirechten
 - `../optimierung` und `../../rechnungen_synthetisch` nur lesen. Dort liegen die Originaldaten.
 - `../versuchslabor` ist die vorige Fassung. Ändere dort nichts ohne Auftrag. Gebraucht wird daraus nur der Leitfaden.
 - Varianten A bis I nicht ändern. Der Bericht der ersten Versuchsreihe gehört zu genau diesen Texten.
-- Beim Messen wird jede vorhandene Messdatei übersprungen, auch ein gespeicherter Fehler. Nach einer Änderung an Prompt, Schema, `modelle.json`, `messen/anfragebau.py`, der Auflösung oder dem Zeitlimit braucht der Plan einen neuen Namen. Sonst stoppt `laufumgebung.pruefe_versuchsbedingungen` den Neustart. Neue Modelle und Varianten dürfen im selben Plan dazukommen. Umgehe diese Prüfung nicht, etwa durch Ändern von `umgebung.json`.
+- Beim Messen wird jede vorhandene Messdatei übersprungen, auch ein gespeicherter Fehler. Nach einer Änderung an Prompt, Schema, `modelle.json`, `messen/anfragebau.py`, der Auflösung oder dem Zeitlimit braucht der Plan einen neuen Namen. Sonst bleiben alte Antworten ohne Hinweis stehen oder mischen sich mit neuen. Erinnere den Nutzer nach einer solchen Änderung daran. Neue Modelle und Varianten dürfen im selben Plan dazukommen.
 - Die Referenzwerte dürfen nur beim Auswerten und Prüfen gelesen werden, nie beim Messen oder in einem Prompt.
 - `ergebnisse/archiv` und `ergebnisse/archiv900` enthalten die Ergebnisse der ersten Versuchsreihe. Das Labor kann sie nicht neu erstellen. Nicht überschreiben, also keinen Plan so nennen.
 - Die vorhandenen `try`-Blöcke bleiben: `messen/ollama_aufruf.py` hält Läufe über Nacht am Leben, `auswerten/bewertung.py` fängt unbrauchbares JSON der Modelle ab und `auswerten/normalisierung.py` lässt ungültige Kalendertage unverändert.

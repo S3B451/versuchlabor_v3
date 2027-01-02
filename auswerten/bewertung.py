@@ -3,7 +3,6 @@
 import json
 from dataclasses import dataclass
 
-import messwerte
 from auswerten import normalisierung
 
 FELDER = [
@@ -27,37 +26,73 @@ FALSCHER_INHALT = "Falscher Inhalt"
 TREFFER = [RICHTIG_BEFUELLT, RICHTIG_LEER]
 
 
-# Das Feldurteil beschreibt den Treffer. Der Fehler erklärt, warum eine ganze Antwort fehlt.
+# @dataclass hält das Ergebnis der Prüfung fest. Bei einem Fehler bleibt die Ausgabe leer.
 @dataclass
 class GeleseneAntwort:
     ausgabe: dict
     fehler: str | None
 
 
-def pruefe_messung(antwort, fehler, stoppgrund) -> GeleseneAntwort:
+def pruefe_messung(antwort, fehler) -> GeleseneAntwort:
     """Liefert die auswertbaren Felder oder den Grund, warum die Messung keine Treffer erhält."""
     if fehler is not None:
         return GeleseneAntwort(ausgabe={}, fehler=fehler)
-    # Eine Teilantwort kann gültiges JSON sein. Am Tokenlimit zählt trotzdem kein Feld.
-    if stoppgrund == messwerte.TOKENLIMIT:
-        return GeleseneAntwort(ausgabe={}, fehler="Tokenlimit erreicht")
     return lies_antwort(antwort)
 
 
 def lies_antwort(antwort) -> GeleseneAntwort:
-    """Liest die Felder aus dem Antworttext und nennt unbrauchbare Antworten.
+    """Liest die Antwort und prüft, ob sie genau die acht erwarteten Schlüssel enthält.
 
-    Aus '{"IBAN": null}' wird die Ausgabe {"IBAN": None} ohne Fehler.
+    Bei "IBAN": null ist der Schlüssel vorhanden und sein Wert ist None.
     """
+    # 1. Das JSON-Objekt einlesen und dabei doppelte Schlüssel und unzulässige Zahlen erkennen
+    # object_pairs_hook erhält die Schlüssel und Werte, bevor Python doppelte Einträge ersetzt.
+    # parse_constant wird nur für NaN, Infinity und -Infinity ohne Anführungszeichen aufgerufen.
     try:
-        ausgabe = json.loads(antwort)
+        ausgabe = json.loads(
+            antwort,
+            object_pairs_hook=erstelle_json_objekt,
+            parse_constant=melde_ungueltige_zahl,
+        )
     except json.JSONDecodeError as fehler:
         hinweis = f"Ungültiges JSON in Zeile {fehler.lineno}, Spalte {fehler.colno}"
         return GeleseneAntwort(ausgabe={}, fehler=hinweis)
+    except ValueError as fehler:
+        return GeleseneAntwort(ausgabe={}, fehler=str(fehler))
+
     # isinstance unterscheidet ein Objekt von anderen JSON-Werten wie Zahlen und Listen.
     if not isinstance(ausgabe, dict):
         return GeleseneAntwort(ausgabe={}, fehler="Die Antwort ist kein JSON-Objekt")
+
+    # 2. Alle fehlenden und zusätzlichen Schlüssel zusammen melden
+    abweichungen = []
+    for feld in FELDER:
+        if feld not in ausgabe:
+            abweichungen.append(f"Schlüssel „{feld}“ fehlt.")
+    for schluessel in ausgabe:
+        if schluessel not in FELDER:
+            abweichungen.append(f"Zusätzlicher Schlüssel „{schluessel}“.")
+    if abweichungen:
+        # join verbindet die Hinweise mit je einem Leerzeichen.
+        hinweis = "Schemafehler. " + " ".join(abweichungen)
+        return GeleseneAntwort(ausgabe={}, fehler=hinweis)
     return GeleseneAntwort(ausgabe=ausgabe, fehler=None)
+
+
+def erstelle_json_objekt(paare) -> dict:
+    """Erstellt ein Dictionary und bricht beim ersten doppelten Schlüssel ab."""
+    objekt = {}
+    for schluessel, wert in paare:
+        if schluessel in objekt:
+            # raise bricht das Einlesen dieser Antwort ab. lies_antwort übernimmt den Hinweis.
+            raise ValueError(f"Schemafehler. Doppelter Schlüssel „{schluessel}“.")
+        objekt[schluessel] = wert
+    return objekt
+
+
+def melde_ungueltige_zahl(wert):
+    """Bricht das Einlesen bei einer in JSON unzulässigen Zahl ab."""
+    raise ValueError(f"Ungültiges JSON. {wert} ist keine zulässige Zahl.")
 
 
 def beurteile_feld(feld, soll, ausgabe):

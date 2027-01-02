@@ -4,22 +4,20 @@ import pandas
 
 
 def erstelle_rangliste(tabelle, geplant):
-    """Zählt je Variante die Treffer und sortiert nach der Trefferquote."""
-    # Die Rangliste beginnt als leere Tabelle und bekommt eine Spalte nach der anderen.
-    # pandas ordnet die Werte dabei über den Namen der Variante zu.
+    """Fasst alle Modelle je Variante zusammen und sortiert nach der Trefferquote."""
+    # Beim Einfügen einer Spalte ordnet pandas jeden Wert über den Variantennamen seiner Zeile zu.
     rangliste = pandas.DataFrame()
 
-    # 1. Alle Felder zählen
-    # groupby fasst alle Zeilen derselben Variante zusammen.
+    # 1. Auch eine unbrauchbare Antwort geht mit acht Feldern und null Treffern ein.
+    # groupby bildet hier eine Gruppe je Variante, unabhängig vom Modell.
     je_variante = tabelle.groupby("variante")
-    # sum zählt die Zeilen, in denen True steht. count zählt alle Zeilen.
+    # sum zählt jedes True. count zählt hier sowohl True als auch False.
     rangliste["richtig"] = je_variante["richtig"].sum()
     rangliste["felder"] = je_variante["richtig"].count()
 
-    # 2. Nur die Felder zählen, für die es einen Referenzwert gibt
+    # 2. Felder mit einem Referenzwert getrennt zählen
     # notna markiert die Zeilen mit einem vorhandenen Referenzwert.
     ist_befuellt = tabelle["soll"].notna()
-    # Die Auswahl behält nur die markierten Zeilen.
     befuellte_felder = tabelle[ist_befuellt]
     befuellt_je_variante = befuellte_felder.groupby("variante")
     rangliste["befuellt_richtig"] = befuellt_je_variante["richtig"].sum()
@@ -33,22 +31,20 @@ def erstelle_rangliste(tabelle, geplant):
     je_messung = tabelle.groupby(["variante", "modell", "beleg"])
     # all liefert nur dann True, wenn jedes Feld dieser Messung richtig ist.
     alle_felder_richtig = je_messung["richtig"].all()
-    # Die zweite Gruppierung fasst alle Messungen derselben Variante zusammen.
+    # Nach all gibt es einen Wert je Messung. Diese Werte nach Variante gruppieren.
     messungen_je_variante = alle_felder_richtig.groupby("variante")
-    # sum zählt nur die Messungen mit acht richtigen Feldern.
     rangliste["messungen_komplett"] = messungen_je_variante.sum()
     # count zählt hier jede Messung einmal, auch wenn sie einen Fehler enthält.
     rangliste["gemessen"] = messungen_je_variante.count()
     rangliste["geplant"] = geplant
 
-    # 5. Trefferquote berechnen
+    # 5. Die Quote bezieht sich auf die bisher bewerteten Felder, auch bei offenen Belegen.
     trefferanteil = rangliste["richtig"] / rangliste["felder"]
     rangliste["quote_prozent"] = trefferanteil * 100
 
-    # 6. Mittlere Dauer bestimmen
-    # Jede Dauer steht achtmal in der Tabelle, einmal je Feld. Alle Messungen
-    # zählen dadurch gleich oft. Der Median bleibt derselbe wie bei einer Zeile je Messung.
-    # median nimmt die Mitte der sortierten Zeiten und lässt fehlende Zeiten aus.
+    # 6. Median aller vorhandenen Ollama-Gesamtdauern je Variante bestimmen
+    # Jede Dauer steht achtmal in der Tabelle. Das ändert den Median nicht.
+    # median überspringt fehlende Zeiten. Nur die Zeitübersicht filtert gestörte Aufrufe.
     rangliste["sekunden_median"] = je_variante["sekunden"].median()
 
     # 7. Die beste Quote zuerst. Bei Gleichstand entscheidet jeweils die nächste Spalte.

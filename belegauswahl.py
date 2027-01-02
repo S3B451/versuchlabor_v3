@@ -41,7 +41,7 @@ def lade_auswahl(plan) -> list[str]:
     auswahldatei = dateien.bestimme_auswahldatei(plan)
     auswahl = dateien.lade_json(auswahldatei)
     anderer_batch = auswahl["batch"] != plan.batch
-    # Bei None nennt der Plan keine Belege. Dann gibt es nichts zu vergleichen.
+    # Bei None gilt die gespeicherte Liste, selbst wenn inzwischen weitere PDFs vorliegen.
     andere_belege = plan.belege is not None and auswahl["belege"] != bestimme_belegnamen(plan)
     if anderer_batch or andere_belege:
         sys.exit(
@@ -76,7 +76,7 @@ def suche_belege(plan) -> list[str]:
 
 
 def pruefe_eingaben(plan, belege):
-    """Meldet doppelte Einträge sowie fehlende und unlesbare Dateien vor dem Messen."""
+    """Stoppt vor dem Messen bei doppelten Namen, fehlenden Dateien oder unlesbaren PDFs."""
     ordner = dateien.bestimme_belegordner(plan)
     if not belege:
         sys.exit(

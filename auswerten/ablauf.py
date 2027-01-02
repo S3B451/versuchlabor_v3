@@ -1,4 +1,4 @@
-"""Wertet die Messungen aus: laden, vergleichen, zählen, berichten."""
+"""Vergleicht die Modellantworten mit den Referenzwerten und erstellt den Bericht."""
 
 from dataclasses import dataclass
 
@@ -20,19 +20,14 @@ def werte_messungen_aus(plan, ordner):
         print("Starte main.py mit eingeschaltetem Schritt 1.")
         return
 
-    # 2. Die Antwort einmal prüfen und für beide Auswertungen verwenden
+    # 2. Dieselbe Antwortprüfung für acht Feldvergleiche und eine Zeitzeile verwenden
     vergleiche = []
     messzeiten = []
     for messung in messungen:
-        gelesene_antwort = bewertung.pruefe_messung(
-            antwort=messung.antwort,
-            fehler=messung.fehler,
-            stoppgrund=messung.stoppgrund,
-        )
+        gelesene_antwort = bewertung.pruefe_messung(messung.antwort, messung.fehler)
         vergleiche_der_messung = vergleiche_felder(plan, messung, gelesene_antwort)
         # extend fügt jedes einzelne Feld als eigenen Eintrag an.
         vergleiche.extend(vergleiche_der_messung)
-        # Für die Zeiten genügt eine Zeile je Aufruf.
         messzeit = zeiten.erstelle_messzeit(messung, gelesene_antwort)
         messzeiten.append(messzeit)
 
@@ -77,11 +72,10 @@ def werte_messungen_aus(plan, ordner):
     print(f"Der Bericht liegt in {ordner}.")
 
 
-# @dataclass erzeugt eine Klasse, die nur Werte mit festen Namen zusammenhält.
+# @dataclass bündelt die Angaben für eine Zeile im Blatt „Alle Werte“.
 @dataclass
 class Feldvergleich:
     modell: str
-    # Die Spalte beleg enthält den Belegnamen, zum Beispiel SYN-04.
     beleg: str
     variante: str
     feld: str
@@ -113,12 +107,6 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
         ist = ausgabe.get(feld)
         exakt = feld in ausgabe and ist == soll
 
-        # Ein Fehler der ganzen Antwort erklärt alle acht Felder. Bei einer lesbaren
-        # Antwort kann dagegen nur der einzelne Schlüssel fehlen.
-        ursache = gelesene_antwort.fehler
-        if ursache is None and feld not in ausgabe:
-            ursache = "Schlüssel fehlt"
-
         vergleich = Feldvergleich(
             modell=messung.modell,
             beleg=messung.beleg,
@@ -127,7 +115,7 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
             soll=soll,
             ist=ist,
             urteil=urteil,
-            ursache=ursache,
+            ursache=gelesene_antwort.fehler,
             richtig=richtig,
             exakt=exakt,
             sekunden=zeiten.berechne_sekunden(messung.leistung.total_duration),
@@ -137,7 +125,7 @@ def vergleiche_felder(plan, messung, gelesene_antwort):
 
 
 def melde_messfehler(messungen):
-    """Erklärt, wie sich gespeicherte technische Fehler prüfen lassen."""
+    """Nennt gespeicherte technische Fehler und erklärt, wie sich die Messung wiederholen lässt."""
     for messung in messungen:
         if messung.fehler is None:
             continue

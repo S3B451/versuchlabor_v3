@@ -9,7 +9,8 @@ KATALOG = LABOR / "katalog"
 EINGABEN = LABOR / "eingaben"
 LAEUFE = LABOR / "laeufe"
 ERGEBNISSE = LABOR / "ergebnisse"
-# vielleicht zentrales utils verzeichnis mit einstellungsdaeti?
+# Lohnt sich ein gemeinsamer Ordner für Hilfsfunktionen und eine Einstellungsdatei?
+
 # Dieser Ordner enthält Originaldaten. Das Labor liest ihn nur.
 SYNTHETISCHE_BELEGE = LABOR.parent.parent / "rechnungen_synthetisch"
 
@@ -20,10 +21,6 @@ def bestimme_laufordner(plan) -> Path:
 
 def bestimme_auswahldatei(plan) -> Path:
     return bestimme_laufordner(plan) / "belege.json"
-
-
-def bestimme_umgebungsdatei(plan) -> Path:
-    return bestimme_laufordner(plan) / "umgebung.json"
 
 
 def bestimme_belegordner(plan) -> Path:
@@ -57,8 +54,8 @@ def speichere_json(pfad, inhalt):
     pfad.parent.mkdir(parents=True, exist_ok=True)
     # ensure_ascii=False lässt Umlaute lesbar. indent=2 rückt die Einträge ein.
     text = json.dumps(inhalt, ensure_ascii=False, indent=2)
-    # Erst die fertige Datei bekommt den Namen, nach dem der nächste Lauf sucht.
-    # Bei einem Abbruch bleibt höchstens SYN-04.json.tmp zurück. Der Neustart misst erneut.
+    # Der Neustart überspringt nur fertige Messdateien. Ein abgebrochener Schreibvorgang
+    # hinterlässt zum Beispiel SYN-04.json.tmp, das beim nächsten Start nicht als Messung zählt.
     temporaere_datei = pfad.with_suffix(".json.tmp")
     temporaere_datei.write_text(text, encoding="utf-8")
     # replace benennt die geschlossene Datei im selben Ordner in einem Schritt um.
